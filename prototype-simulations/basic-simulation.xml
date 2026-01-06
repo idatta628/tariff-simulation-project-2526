@@ -1,0 +1,508 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<COBWEB2Config cobweb-version="2.2017-04-21-66-g57599c4-modified (master) 2021-08-26-17:58" config-version="2017-03-15" xmlns="http://cobweb.ca/schema/cobweb2/config">
+  <AgentTypeCount>2</AgentTypeCount>
+  <ControllerName>org.cobweb.cobweb2.impl.ai.GeneticController</ControllerName>
+  <AgentLabel>Agent</AgentLabel>
+  <randomSeed>42</randomSeed>
+  <EnvironmentName>org.cobweb.cobweb2.impl.ComplexEnvironment</EnvironmentName>
+  <keepOldArray>false</keepOldArray>
+  <keepOldDrops>false</keepOldDrops>
+  <keepOldAgents>false</keepOldAgents>
+  <spawnNewAgents>true</spawnNewAgents>
+  <keepOldPackets>false</keepOldPackets>
+  <Environment>
+    <Width>80</Width>
+    <Height>80</Height>
+    <wrap>true</wrap>
+    <wrapX>false</wrapX>
+    <wrapY>false</wrapY>
+    <randomStones>0</randomStones>
+  </Environment>
+  <Abiotic>
+    <Factors/>
+    <AgentParams>
+      <Agend id="1">
+        <FactorParams/>
+      </Agend>
+      <Agend id="2">
+        <FactorParams/>
+      </Agend>
+    </AgentParams>
+  </Abiotic>
+  <Swarm>
+    <AgentParams>
+      <Agend id="1">
+        <Effects>
+          <Agent id="1">
+            <radius>0.0</radius>
+            <countMin>1</countMin>
+            <countPeak1>3</countPeak1>
+            <factorPeak1>1.1</factorPeak1>
+            <countPeak2>10</countPeak2>
+            <factorPeak2>1.2</factorPeak2>
+            <countMax>15</countMax>
+            <parameter>None</parameter>
+          </Agent>
+          <Agent id="2">
+            <radius>0.0</radius>
+            <countMin>1</countMin>
+            <countPeak1>3</countPeak1>
+            <factorPeak1>1.1</factorPeak1>
+            <countPeak2>10</countPeak2>
+            <factorPeak2>1.2</factorPeak2>
+            <countMax>15</countMax>
+            <parameter>None</parameter>
+          </Agent>
+        </Effects>
+      </Agend>
+      <Agend id="2">
+        <Effects>
+          <Agent id="1">
+            <radius>0.0</radius>
+            <countMin>1</countMin>
+            <countPeak1>3</countPeak1>
+            <factorPeak1>1.1</factorPeak1>
+            <countPeak2>10</countPeak2>
+            <factorPeak2>1.2</factorPeak2>
+            <countMax>15</countMax>
+            <parameter>None</parameter>
+          </Agent>
+          <Agent id="2">
+            <radius>0.0</radius>
+            <countMin>1</countMin>
+            <countPeak1>3</countPeak1>
+            <factorPeak1>1.1</factorPeak1>
+            <countPeak2>10</countPeak2>
+            <factorPeak2>1.2</factorPeak2>
+            <countMax>15</countMax>
+            <parameter>None</parameter>
+          </Agent>
+        </Effects>
+      </Agend>
+    </AgentParams>
+  </Swarm>
+  <Agents>
+    <AgentParams>
+      <Agend id="1">
+        <Agents>100</Agents>
+        <FoodEnergy>25</FoodEnergy>
+        <OtherFoodEnergy>25</OtherFoodEnergy>
+        <AgentFoodEnergyFraction>1.0</AgentFoodEnergyFraction>
+        <aggressiveMode>false</aggressiveMode>
+        <enthusiasticMode>false</enthusiasticMode>
+        <enthusiasticEnergyCost>5</enthusiasticEnergyCost>
+        <EnthusiasticEnergyBased>false</EnthusiasticEnergyBased>
+        <EnthusiasticFixedRange>20</EnthusiasticFixedRange>
+        <BreedEnergy>60</BreedEnergy>
+        <pregnancyPeriod>0</pregnancyPeriod>
+        <InitEnergy>100</InitEnergy>
+        <StepEnergy>1</StepEnergy>
+        <StepRockEnergy>2</StepRockEnergy>
+        <StepAgentEnergy>2</StepAgentEnergy>
+        <TurnRightEnergy>1</TurnRightEnergy>
+        <TurnLeftEnergy>1</TurnLeftEnergy>
+        <MutationRate>0.05</MutationRate>
+        <commSimMin>0</commSimMin>
+        <sexualBreedChance>0.0</sexualBreedChance>
+        <asexualBreedChance>1.0</asexualBreedChance>
+        <breedSimMin>0.0</breedSimMin>
+        <sexualPregnancyPeriod>5</sexualPregnancyPeriod>
+        <agingMode>true</agingMode>
+        <agingLimit>300</agingLimit>
+        <agingRate>10.0</agingRate>
+        <pdMemorySize>10</pdMemorySize>
+        <broadcastMode>false</broadcastMode>
+        <broadcastEnergyBased>false</broadcastEnergyBased>
+        <broadcastFixedRange>20</broadcastFixedRange>
+        <broadcastEnergyMin>20</broadcastEnergyMin>
+        <broadcastEnergyCost>5</broadcastEnergyCost>
+        <broadcastSameTypeOnly>false</broadcastSameTypeOnly>
+        <broadcastMinSimilarity>0.0</broadcastMinSimilarity>
+        <partnerType>-1</partnerType>
+        <childType>-1</childType>
+        <ProbGiveBirthToOtherType>0.0</ProbGiveBirthToOtherType>
+        <agentMovementSpeed>1.0</agentMovementSpeed>
+        <splitChance>0.0</splitChance>
+        <SplitEnergyThreshold>60</SplitEnergyThreshold>
+        <SplitEnergyRatio>[0.5, 0.5]</SplitEnergyRatio>
+        <foodweb>
+          <agent id="1">false</agent>
+          <agent id="2">false</agent>
+          <food id="1">true</food>
+          <food id="2">true</food>
+        </foodweb>
+      </Agend>
+      <Agend id="2">
+        <Agents>100</Agents>
+        <FoodEnergy>25</FoodEnergy>
+        <OtherFoodEnergy>25</OtherFoodEnergy>
+        <AgentFoodEnergyFraction>1.0</AgentFoodEnergyFraction>
+        <aggressiveMode>false</aggressiveMode>
+        <enthusiasticMode>false</enthusiasticMode>
+        <enthusiasticEnergyCost>5</enthusiasticEnergyCost>
+        <EnthusiasticEnergyBased>false</EnthusiasticEnergyBased>
+        <EnthusiasticFixedRange>20</EnthusiasticFixedRange>
+        <BreedEnergy>60</BreedEnergy>
+        <pregnancyPeriod>0</pregnancyPeriod>
+        <InitEnergy>100</InitEnergy>
+        <StepEnergy>1</StepEnergy>
+        <StepRockEnergy>2</StepRockEnergy>
+        <StepAgentEnergy>2</StepAgentEnergy>
+        <TurnRightEnergy>1</TurnRightEnergy>
+        <TurnLeftEnergy>1</TurnLeftEnergy>
+        <MutationRate>0.05</MutationRate>
+        <commSimMin>0</commSimMin>
+        <sexualBreedChance>0.0</sexualBreedChance>
+        <asexualBreedChance>1.0</asexualBreedChance>
+        <breedSimMin>0.0</breedSimMin>
+        <sexualPregnancyPeriod>5</sexualPregnancyPeriod>
+        <agingMode>true</agingMode>
+        <agingLimit>300</agingLimit>
+        <agingRate>10.0</agingRate>
+        <pdMemorySize>10</pdMemorySize>
+        <broadcastMode>false</broadcastMode>
+        <broadcastEnergyBased>false</broadcastEnergyBased>
+        <broadcastFixedRange>20</broadcastFixedRange>
+        <broadcastEnergyMin>20</broadcastEnergyMin>
+        <broadcastEnergyCost>5</broadcastEnergyCost>
+        <broadcastSameTypeOnly>false</broadcastSameTypeOnly>
+        <broadcastMinSimilarity>0.0</broadcastMinSimilarity>
+        <partnerType>-1</partnerType>
+        <childType>-1</childType>
+        <ProbGiveBirthToOtherType>0.0</ProbGiveBirthToOtherType>
+        <agentMovementSpeed>1.0</agentMovementSpeed>
+        <splitChance>0.0</splitChance>
+        <SplitEnergyThreshold>60</SplitEnergyThreshold>
+        <SplitEnergyRatio>[0.5, 0.5]</SplitEnergyRatio>
+        <foodweb>
+          <agent id="1">false</agent>
+          <agent id="2">false</agent>
+          <food id="1">true</food>
+          <food id="2">true</food>
+        </foodweb>
+      </Agend>
+    </AgentParams>
+  </Agents>
+  <FoodGrowth>
+    <dropNewFood>true</dropNewFood>
+    <likeFoodProb>0.0</likeFoodProb>
+    <FoodParams>
+      <Food id="1">
+        <Food>200</Food>
+        <FoodRate>2.0</FoodRate>
+        <FoodGrow>1</FoodGrow>
+        <FoodDeplete>0.0</FoodDeplete>
+        <DepleteTimeSteps>1000</DepleteTimeSteps>
+        <DraughtPeriod>0</DraughtPeriod>
+        <AbioticParams>
+          <FactorParams/>
+        </AbioticParams>
+      </Food>
+      <Food id="2">
+        <Food>200</Food>
+        <FoodRate>2.0</FoodRate>
+        <FoodGrow>1</FoodGrow>
+        <FoodDeplete>0.0</FoodDeplete>
+        <DepleteTimeSteps>1000</DepleteTimeSteps>
+        <DraughtPeriod>0</DraughtPeriod>
+        <AbioticParams>
+          <FactorParams/>
+        </AbioticParams>
+      </Food>
+    </FoodParams>
+  </FoodGrowth>
+  <PrisonersDilemma>
+    <enable>false</enable>
+    <temptation>20</temptation>
+    <reward>10</reward>
+    <punishment>0</punishment>
+    <sucker>-5</sucker>
+    <AgentParams>
+      <Agend id="1">
+        <pdEnabled>false</pdEnabled>
+        <pdTitForTat>false</pdTitForTat>
+        <pdCoopProb>50</pdCoopProb>
+        <pdSimilaritySlope>0.0</pdSimilaritySlope>
+        <pdSimilarityNeutral>0.9</pdSimilarityNeutral>
+      </Agend>
+      <Agend id="2">
+        <pdEnabled>false</pdEnabled>
+        <pdTitForTat>false</pdTitForTat>
+        <pdCoopProb>50</pdCoopProb>
+        <pdSimilaritySlope>0.0</pdSimilaritySlope>
+        <pdSimilarityNeutral>0.9</pdSimilarityNeutral>
+      </Agend>
+    </AgentParams>
+  </PrisonersDilemma>
+  <Waste>
+    <AgentParams>
+      <Agend id="1">
+        <wasteMode>false</wasteMode>
+        <canConsume>
+          <waste id="1">false</waste>
+          <waste id="2">false</waste>
+        </canConsume>
+        <wasteConsumptionEnergy>0</wasteConsumptionEnergy>
+        <wastePen>2</wastePen>
+        <wasteGain>100</wasteGain>
+        <wasteLoss>0</wasteLoss>
+        <wasteRate>0.5</wasteRate>
+        <wasteInit>100</wasteInit>
+      </Agend>
+      <Agend id="2">
+        <wasteMode>false</wasteMode>
+        <canConsume>
+          <waste id="1">false</waste>
+          <waste id="2">false</waste>
+        </canConsume>
+        <wasteConsumptionEnergy>0</wasteConsumptionEnergy>
+        <wastePen>2</wastePen>
+        <wasteGain>100</wasteGain>
+        <wasteLoss>0</wasteLoss>
+        <wasteRate>0.5</wasteRate>
+        <wasteInit>100</wasteInit>
+      </Agend>
+    </AgentParams>
+  </Waste>
+  <Production>
+    <AgentParams>
+      <Agend id="1">
+        <productionMode>true</productionMode>
+        <productionCost>0</productionCost>
+        <productPrice>0</productPrice>
+        <maxUnsold>100</maxUnsold>
+        <productExpiry>1000</productExpiry>
+        <productEffect>
+          <parameter>AgentFoodEnergyFraction</parameter>
+          <factor>1.1</factor>
+          <duration>100</duration>
+        </productEffect>
+        <InitProdChance>0.8</InitProdChance>
+        <LowDemThresh>5.0</LowDemThresh>
+        <LowDemProdChance>0.001</LowDemProdChance>
+        <SweetDemThresh>6.0</SweetDemThresh>
+        <SweetDemStartChance>0.001</SweetDemStartChance>
+        <HiDemCutoff>20.0</HiDemCutoff>
+        <HiDemProdChance>0.001</HiDemProdChance>
+      </Agend>
+      <Agend id="2">
+        <productionMode>true</productionMode>
+        <productionCost>0</productionCost>
+        <productPrice>0</productPrice>
+        <maxUnsold>100</maxUnsold>
+        <productExpiry>1000</productExpiry>
+        <productEffect>
+          <parameter>AgentFoodEnergyFraction</parameter>
+          <factor>1.1</factor>
+          <duration>100</duration>
+        </productEffect>
+        <InitProdChance>0.8</InitProdChance>
+        <LowDemThresh>5.0</LowDemThresh>
+        <LowDemProdChance>0.001</LowDemProdChance>
+        <SweetDemThresh>6.0</SweetDemThresh>
+        <SweetDemStartChance>0.001</SweetDemStartChance>
+        <HiDemCutoff>20.0</HiDemCutoff>
+        <HiDemProdChance>0.001</HiDemProdChance>
+      </Agend>
+    </AgentParams>
+  </Production>
+  <Disease>
+    <AgentParams>
+      <Agend id="1">
+        <initialInfection>0.0</initialInfection>
+        <initialVaccination>0.0</initialVaccination>
+        <contactTransmitRate>0.5</contactTransmitRate>
+        <childTransmitRate>0.9</childTransmitRate>
+        <parameter>None</parameter>
+        <factor>2.0</factor>
+        <vaccinator>false</vaccinator>
+        <vaccineEffectiveness>1.0</vaccineEffectiveness>
+        <healer>false</healer>
+        <healerEffectiveness>1.0</healerEffectiveness>
+        <recoveryTime>0</recoveryTime>
+        <transmitTo>
+          <Agent id="1">false</Agent>
+          <Agent id="2">false</Agent>
+        </transmitTo>
+        <heal>
+          <Agent id="1">false</Agent>
+          <Agent id="2">false</Agent>
+        </heal>
+        <vaccinate>
+          <Agent id="1">false</Agent>
+          <Agent id="2">false</Agent>
+        </vaccinate>
+        <wearingPPE>false</wearingPPE>
+        <ppeEffectiveness>1.0</ppeEffectiveness>
+      </Agend>
+      <Agend id="2">
+        <initialInfection>0.0</initialInfection>
+        <initialVaccination>0.0</initialVaccination>
+        <contactTransmitRate>0.5</contactTransmitRate>
+        <childTransmitRate>0.9</childTransmitRate>
+        <parameter>None</parameter>
+        <factor>2.0</factor>
+        <vaccinator>false</vaccinator>
+        <vaccineEffectiveness>1.0</vaccineEffectiveness>
+        <healer>false</healer>
+        <healerEffectiveness>1.0</healerEffectiveness>
+        <recoveryTime>0</recoveryTime>
+        <transmitTo>
+          <Agent id="1">false</Agent>
+          <Agent id="2">false</Agent>
+        </transmitTo>
+        <heal>
+          <Agent id="1">false</Agent>
+          <Agent id="2">false</Agent>
+        </heal>
+        <vaccinate>
+          <Agent id="1">false</Agent>
+          <Agent id="2">false</Agent>
+        </vaccinate>
+        <wearingPPE>false</wearingPPE>
+        <ppeEffectiveness>1.0</ppeEffectiveness>
+      </Agend>
+    </AgentParams>
+  </Disease>
+  <Toxin>
+    <AgentParams>
+      <Agend id="1">
+        <initialToxicity>0.0</initialToxicity>
+        <toxicityThreshold>1.0</toxicityThreshold>
+        <toxicityEffect>-1.0</toxicityEffect>
+        <parameter>None</parameter>
+        <foodToxicity>
+          <food id="1">0.0</food>
+          <food id="2">0.0</food>
+        </foodToxicity>
+        <agentToxicityTransfer>
+          <agent id="1">0.0</agent>
+          <agent id="2">0.0</agent>
+        </agentToxicityTransfer>
+        <childToxicityTransfer>0.1</childToxicityTransfer>
+        <toxicityPurgeRate>0.0</toxicityPurgeRate>
+      </Agend>
+      <Agend id="2">
+        <initialToxicity>0.0</initialToxicity>
+        <toxicityThreshold>1.0</toxicityThreshold>
+        <toxicityEffect>-1.0</toxicityEffect>
+        <parameter>None</parameter>
+        <foodToxicity>
+          <food id="1">0.0</food>
+          <food id="2">0.0</food>
+        </foodToxicity>
+        <agentToxicityTransfer>
+          <agent id="1">0.0</agent>
+          <agent id="2">0.0</agent>
+        </agentToxicityTransfer>
+        <childToxicityTransfer>0.1</childToxicityTransfer>
+        <toxicityPurgeRate>0.0</toxicityPurgeRate>
+      </Agend>
+    </AgentParams>
+  </Toxin>
+  <ga>
+    <geneLength>8</geneLength>
+    <meiosismode>Colour Averaging</meiosismode>
+    <AgentParams>
+      <Agend id="1"/>
+      <Agend id="2"/>
+    </AgentParams>
+  </ga>
+  <ControllerConfig class="org.cobweb.cobweb2.impl.ai.GeneticControllerParams">
+    <AgentParams>
+      <Agend id="1">
+        <RandomSeed>42</RandomSeed>
+        <MutationRate>0.05</MutationRate>
+        <MemoryBits>2</MemoryBits>
+        <CommunicationBits>2</CommunicationBits>
+        <StateSize>
+          <State Name="Production Value">0</State>
+          <State Name="Swarm 1 Benefit">0</State>
+          <State Name="Swarm 2 Benefit">0</State>
+        </StateSize>
+      </Agend>
+      <Agend id="2">
+        <RandomSeed>42</RandomSeed>
+        <MutationRate>0.05</MutationRate>
+        <MemoryBits>2</MemoryBits>
+        <CommunicationBits>2</CommunicationBits>
+        <StateSize>
+          <State Name="Production Value">0</State>
+          <State Name="Swarm 1 Benefit">0</State>
+          <State Name="Swarm 2 Benefit">0</State>
+        </StateSize>
+      </Agend>
+    </AgentParams>
+  </ControllerConfig>
+  <Learning>
+    <AgentParams>
+      <Agend id="1">
+        <enabled>false</enabled>
+        <learningMemoryDuration>20</learningMemoryDuration>
+        <learningCycle>10</learningCycle>
+        <learningWeighting>0.1</learningWeighting>
+        <learningAdjustmentStrength>0.3</learningAdjustmentStrength>
+      </Agend>
+      <Agend id="2">
+        <enabled>false</enabled>
+        <learningMemoryDuration>20</learningMemoryDuration>
+        <learningCycle>10</learningCycle>
+        <learningWeighting>0.1</learningWeighting>
+        <learningAdjustmentStrength>0.3</learningAdjustmentStrength>
+      </Agend>
+    </AgentParams>
+  </Learning>
+  <Personalities>
+    <enable>false</enable>
+    <temptation>20</temptation>
+    <reward>10</reward>
+    <punishment>0</punishment>
+    <sucker>-5</sucker>
+    <AgentParams>
+      <Agend id="1">
+        <PersonalitiesEnabled>false</PersonalitiesEnabled>
+        <Agreeableness>0.0</Agreeableness>
+        <Consciousness>0.0</Consciousness>
+        <Openness>0.0</Openness>
+        <Neuroticism>0.0</Neuroticism>
+        <Extroversion>0.0</Extroversion>
+      </Agend>
+      <Agend id="2">
+        <PersonalitiesEnabled>false</PersonalitiesEnabled>
+        <Agreeableness>0.0</Agreeableness>
+        <Consciousness>0.0</Consciousness>
+        <Openness>0.0</Openness>
+        <Neuroticism>0.0</Neuroticism>
+        <Extroversion>0.0</Extroversion>
+      </Agend>
+    </AgentParams>
+  </Personalities>
+  <Fusion>
+    <AgentParams>
+      <Agend id="1">
+        <fusionEnabled>false</fusionEnabled>
+        <fusionEfficiency>1.0</fusionEfficiency>
+        <fusionProb>0.0</fusionProb>
+        <fusionSameType>false</fusionSameType>
+      </Agend>
+      <Agend id="2">
+        <fusionEnabled>false</fusionEnabled>
+        <fusionEfficiency>1.0</fusionEfficiency>
+        <fusionProb>0.0</fusionProb>
+        <fusionSameType>false</fusionSameType>
+      </Agend>
+    </AgentParams>
+  </Fusion>
+  <Gravity>
+    <gravityEnabled>false</gravityEnabled>
+    <gravityStrength>0.667</gravityStrength>
+    <GravityParams>
+      <Gravity id="1">
+        <mass>1</mass>
+      </Gravity>
+      <Gravity id="2">
+        <mass>1</mass>
+      </Gravity>
+    </GravityParams>
+  </Gravity>
+</COBWEB2Config>
