@@ -1,12 +1,12 @@
 import mesa
 import numpy as np
 import pandas as pd
-from agents_v0 import ConsumerV0_0, FirmV0_0
+from agents_v0 import Consumer_v0_0, Firm_v0_0
 
 
 class Model_v0_0(mesa.Model):
     def __init__(self, consumer_num = 100, firm_num = 1, seed=None):
-        super.__init__(seed=seed)
+        super().__init__(seed=seed)
         # create firm_num firm agents and consumer_num consumer agents
         for i in range(firm_num):
             # f = Firm_v0_0(self)

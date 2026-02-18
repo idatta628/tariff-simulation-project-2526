@@ -13,7 +13,7 @@ class Consumer_v0_0(mesa.Agent):
     given the firms' posted prices.
     """
     def __init__(self, model:mesa.Model, income_mean=100.0, income_std=10.0):
-        super.__init__(model)
+        super().__init__(model)
         # static parameters
         self.INCOME = max(random.gauss(mu=income_mean, sigma=income_std), 1)
         self.ALPHA = random.uniform(0, 1) # Cobb-Douglas preference structure
@@ -36,7 +36,7 @@ class Consumer_v0_0(mesa.Agent):
     def consume(self, prices, consumption):
         """Buy chosen amounts of consumption goods, gaining utility."""
         self.money -= consumption * prices
-        self.utility += consumption^self.ALPHA
+        self.utility += consumption**self.ALPHA
     def reset(self):
         """Resets the agent for the next time step."""    
         self.utility = 0
@@ -51,9 +51,9 @@ class Firm_v0_0(mesa.Agent):
     def __init__(self, model:mesa.Model, 
                  init_price_mean=5.0, init_price_std=1.0,
                  fixed_cost_mean=20.0, fixed_cost_std=2.0):
-        super.__init__(model)
+        super().__init__(model)
         # static parameters
-        self.KAPITAL = max(random.gauss(mu=10.0, sigma=1.0), 1)
+        self.CAPITAL = max(random.gauss(mu=10.0, sigma=1.0), 1)
         self.LABOR = max(random.gauss(mu=10.0, sigma=1.0), 1)
             # K, L will be more dynamic in future model iterations
         self.FIXED_COST = max(random.gauss
