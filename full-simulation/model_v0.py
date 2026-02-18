@@ -27,7 +27,6 @@ class Model_v0_0(mesa.Model):
         # transactions occur
         # self.datacollector.collect(self)
         return super().step()
-		ishan is a good guy
     
 # class DataCollector_v0_0(mesa.datacollection):
     # how do you initialize this?
