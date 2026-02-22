@@ -1,23 +1,21 @@
 import mesa
 import numpy as np
 import pandas as pd
-from agents_v0 import Consumer_v0_0, Firm_v0_0
+from agents_v0_0 import Consumer, Firm
 
 
-class Model_v0_0(mesa.Model):
+class Model(mesa.Model):
     def __init__(self, consumer_num = 100, firm_num = 1, seed=None):
         super().__init__(seed=seed)
         # create firm_num firm agents and consumer_num consumer agents
-        for i in range(firm_num):
-            # f = Firm_v0_0(self)
-            print("hi")
-        for i in range(consumer_num):
-            # c = Consumer_v0_0(self)
-            print("bye")
+        Firm.create_agents(model=self, n=firm_num)
+        Consumer.create_agents(model=self, n=consumer_num)
         self.prices = {} # add firms and their initial prices (None?)
-            # later on will be renamed to "supply" to account for quantity
+
         self.demand = {} # add firms and make demand 0 for now
+        self.supply = {} # fills up the production queue later
     def step(self):
+        self.update_global_prices(self)
         # all consumers work, doesn't affect firm production functions
         # firms set prices
         # store prices in prices dictionary
@@ -27,6 +25,12 @@ class Model_v0_0(mesa.Model):
         # transactions occur
         # self.datacollector.collect(self)
         return super().step()
+    def update_global_prices(self):
+        self.prices = {}  # reset each period
+        for agent in self.schedule.agents:
+            if isinstance(agent, Firm):
+                self.prices[agent.unique_id] = agent.price
+
     
 # class DataCollector_v0_0(mesa.datacollection):
     # how do you initialize this?
