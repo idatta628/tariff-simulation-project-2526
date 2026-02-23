@@ -11,25 +11,27 @@ class Model(mesa.Model):
         Firm.create_agents(model=self, n=firm_num)
         Consumer.create_agents(model=self, n=consumer_num)
         self.prices = {} # add firms and their initial prices (None?)
-
         self.demand = {} # add firms and make demand 0 for now
         self.supply = {} # fills up the production queue later
+
     def step(self):
-        self.update_global_prices(self)
-        # all consumers work, doesn't affect firm production functions
-        # firms set prices
-        # store prices in prices dictionary
-        # consumers make consumption choices
-            # https://coin-or.github.io/pulp/main/the_optimisation_process.html
-        # store demand in demand dictionary
-        # transactions occur
-        # self.datacollector.collect(self)
+        # tell all consumers to work()
+        # get the prices of each firm agent and store them in self.prices
+        # consumers choose_consumption()
+        # get the demand from each consumer agent consume_queue to store
+            # in self.demand
+        # firms produce(), store the production in self.supply
+        # consumers consume(), emptying out self.supply
+            # whenever consumer consumes, subtract from self.supply
+        # record aggregate values (production, welfare, price level)
         return super().step()
-    def update_global_prices(self):
-        self.prices = {}  # reset each period
-        for agent in self.schedule.agents:
-            if isinstance(agent, Firm):
-                self.prices[agent.unique_id] = agent.price
+
+    def get_prices(self):
+        self.prices = { 
+            agent.unique_id: agent.price 
+            for agent in self.schedule.agents 
+            if isinstance(agent, Firm) 
+            }
 
     
 # class DataCollector_v0_0(mesa.datacollection):

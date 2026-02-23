@@ -97,31 +97,29 @@ class Firm(mesa.Agent):
     firms update their prices for the next period.
     """
     def __init__(self, model:mesa.Model, 
-                 init_price_mean=5.0, init_price_std=1.0,
-                 fixed_cost_mean=20.0, fixed_cost_std=2.0):
+                 capital=5.0, labor=10.0, price=2.0, fixed_cost=3.0,
+                 adjust_rate=0.05):
         super().__init__(model)
-        # static parameters
-        self.CAPITAL = max(random.gauss(mu=10.0, sigma=1.0), 1)
-        self.LABOR = max(random.gauss(mu=10.0, sigma=1.0), 1)
+        ## static parameters
+        self.capital = capital
+        self.labor = labor
+        self.adjust_rate = adjust_rate
             # K, L will be more dynamic in future model iterations
-        self.FIXED_COST = max(random.gauss
-                              (mu=fixed_cost_mean, sigma=fixed_cost_std), 1)
-        # dynamic parameters
+        self.fixed_cost = fixed_cost
+        ## dynamic parameters
         self.money = 0
-        self.price = max(random.gauss
-                         (mu=init_price_mean, sigma=init_price_std), 0.01) 
-    def set_price(self):
-        """Returns the firm's price so the model can store it."""
-        return self.price
+        self.price = price
+        self.profit = [0, 0] # [this period's profit, last period's profit]
+            # this structure makes profit[x] be a lookback x periods ago
+
     def produce(self, demand):
-        # locate their demand in the model's demand list
-        self.firm_demand = 0 # placeholder term for now
-        # produce as much, make revenue, then incur cost
-        if self.firm_demand == 0:
-            self.cost = 0
+        firm_demand = self.model.demand[self.unique_id]
+        if firm_demand == 0:
+            cost = 0
         else:
-            self.cost = self.firm_demand**((self.LABOR*self.CAPITAL)
+            cost = firm_demand**((self.LABOR*self.CAPITAL)
                                       /(self.LABOR + self.CAPITAL))
         self.money += self.price * self.firm_demand - self.cost
+    
     def update_prices(self):
         self.price += 1 # placeholder for now
