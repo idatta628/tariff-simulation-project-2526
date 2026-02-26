@@ -13,7 +13,7 @@ def neg_utility(c, alpha):
     c = c[0] # c an array by default, convert to scalar
     if c < 0:
         return -np.inf
-    return -(c**{alpha})
+    return -(c**alpha)
 
 def optimize_consumption(price, income, alpha):
     """The consumer maximizes u(c)=c^alpha subject to pc = I."""
@@ -69,9 +69,6 @@ class Consumer(mesa.Agent):
         own_demand[opt_choice["firms"]] += opt_choice["consumption"]
         self.consume_queue.append(own_demand)
     
-    def get_demand(self):
-        return self.consume_queue[0]
-    
     def consume(self):
         """Buy chosen amounts of consumption goods, gaining utility."""
         own_demand = self.consume_queue.pop(0)
@@ -82,7 +79,9 @@ class Consumer(mesa.Agent):
             self.money -= bought * self.model.prices[firm]
             self.model.supply[firm] -= bought
             consumption += bought
-        self.utility = consumption ** self.alpha
+        util_gain = consumption ** self.alpha
+        self.utility += util_gain
+        return consumption, util_gain
     
     def reset(self):
         """Resets the agent for the next time step."""    
@@ -98,11 +97,11 @@ class Firm(mesa.Agent):
     """
     def __init__(self, model:mesa.Model, 
                  capital=5.0, labor=10.0, price=2.0, fixed_cost=3.0,
-                 adjust_rate=0.05):
+                 adjust_rate=0.05, cost_params=(1, 2)):
         super().__init__(model)
         ## static parameters
-        self.capital = capital
-        self.labor = labor
+        self.cost_params = cost_params # MC = 1/2 cost(0) q^2 + cost(1) q
+        # K, L don't matter for now since production always clears demand
         self.adjust_rate = adjust_rate
             # K, L will be more dynamic in future model iterations
         self.fixed_cost = fixed_cost
@@ -113,13 +112,29 @@ class Firm(mesa.Agent):
             # this structure makes profit[x] be a lookback x periods ago
 
     def produce(self, demand):
+        """The firm observes global market demand and produces to match it,
+        incurring costs and making revenue. Total production is returned."""
         firm_demand = self.model.demand[self.unique_id]
-        if firm_demand == 0:
-            cost = 0
-        else:
-            cost = firm_demand**((self.LABOR*self.CAPITAL)
-                                      /(self.LABOR + self.CAPITAL))
-        self.money += self.price * self.firm_demand - self.cost
+        firm_supply = firm_demand # will be more dynamic in later models
+        revenue = self.price * firm_supply
+        cost = 0.5 * self.cost_params[0] * firm_supply ** 2 \
+                + self.cost_params[1] * firm_supply
+        if firm_supply != 0:
+            cost += self.fixed_cost
+        profit = revenue - cost
+        self.money += profit
+        self.profit[0] = profit
+        return firm_supply
     
     def update_prices(self):
-        self.price += 1 # placeholder for now
+        """Check present profits against past profits. If the firm makes more
+        money in the present period, increase prices. Otherwise, lower it."""
+        if self.profit[0] > self.profit[1]:
+            self.price *= (1 + self.adjust_rate)
+        else:
+            self.price *= (1 - self.adjust_rate)
+        self.profit[1] = self.profit[0]
+    
+    def reset(self):
+        """Resets the agent for the next time step."""    
+        self.money = 0
