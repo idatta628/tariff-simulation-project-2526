@@ -90,3 +90,22 @@ class Model(mesa.Model):
 # class DataCollector_v0_0(mesa.datacollection):
     # how do you initialize this?
     # https://mesa.readthedocs.io/stable/apis/datacollection.html#datacollection.DataCollector
+class DataCollector_v0_0:
+    """
+    A class that sets up datacollection and provides simple helping methods to:
+    - collect each tick
+    - return pandas DataFrame 
+    - write rows into table logs
+    """
+    def collect(self,model):
+        pass
+    def add_event(self,tick,agent_id,event,value=None):
+        pass
+    def get_model_df(self):
+        pass
+
+    def get_agent_df(self):
+        pass
+
+    def get_events_df(self):
+        pass
