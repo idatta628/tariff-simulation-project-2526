@@ -2,7 +2,7 @@ import mesa
 import numpy as np
 import pandas as pd
 from agents_v0_0 import Consumer, Firm
-
+from mesa.datacollection import DataCollector
 
 class Model(mesa.Model):
     def __init__(self, consumer_num = 100, firm_num = 1, seed=None):
@@ -20,6 +20,28 @@ class Model(mesa.Model):
         self.total_production = 0
         self.avg_price = 0
         self.avg_utility = 0
+
+        self.datacollector = DataCollector(
+            model_reporters={
+                "avg_price": lambda m: m.avg_price,
+                "total_production": lambda m: m.total_production,
+                "avg_utility": lambda m: m.avg_utility,
+                "num_consumers": lambda m: m.num_consumers,
+                "num_firms": lambda m: m.num_firms,
+            },
+            agent_reporters={
+                "type": lambda a: type(a).__name__,
+                # firm fields
+                "firm_price": lambda a: a.price if isinstance(a, Firm) else np.nan,
+                "firm_profit": lambda a: a.profit[0] if isinstance(a, Firm) else np.nan,
+                # consumer fields
+                "cons_utility": lambda a: a.utility if isinstance(a, Consumer) else np.nan,
+                # shared-ish field (both have money in your code)
+                "money": lambda a: getattr(a, "money", np.nan),
+            },
+        )
+
+        print("DEBUG datacollector exists?", hasattr(self, "datacollector"))
 
     def step(self):
         """
@@ -71,7 +93,10 @@ class Model(mesa.Model):
         self.avg_utility = (
             sum(agent.utility for agent in self.agents if isinstance(agent, Consumer))
             / self.num_consumers
-            )
+        )
+
+        # collect here (must be BEFORE you reset to 0)
+        self.datacollector.collect(self)
         # stage 6: firms update their prices
         for agent in self.agents:
             if isinstance(agent, Firm):
