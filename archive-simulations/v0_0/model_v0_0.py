@@ -20,7 +20,7 @@ class Model(mesa.Model):
         self.total_production = 0
         self.avg_price = 0
         self.avg_utility = 0
-
+        # DataCollector for this model
         self.datacollector = DataCollector(
             model_reporters={
                 "avg_price": lambda m: m.avg_price,
@@ -40,19 +40,20 @@ class Model(mesa.Model):
                 "money": lambda a: getattr(a, "money", np.nan),
             },
         )
-
-        print("DEBUG datacollector exists?", hasattr(self, "datacollector"))
+        print("(DEBUG) Model Initialized")
+        print("(DEBUG) DataCollector Initialized?", hasattr(self, "datacollector"))
 
     def step(self):
         """
         One full period of the economy:
-        1. Consumers work()
-        2. Firms set prices → model collects prices
-        3. Consumers choose_consumption()
-        4. Model aggregates demand
-        5. Firms produce()
-        6. Consumers consume()
-        7. Model records aggregate statistics
+        - Consumers work()
+        - Firms set prices → model collects prices
+        - Consumers choose_consumption()
+        - Model aggregates demand
+        - Firms produce()
+        - Consumers consume()
+        - Compute and record aggregate statistics
+        - Reset for the next period
         """
         # stage 1: consumers work
         for agent in self.agents:
@@ -94,7 +95,6 @@ class Model(mesa.Model):
             sum(agent.utility for agent in self.agents if isinstance(agent, Consumer))
             / self.num_consumers
         )
-
         # collect here (must be BEFORE you reset to 0)
         self.datacollector.collect(self)
         # stage 6: firms update their prices
@@ -110,27 +110,3 @@ class Model(mesa.Model):
         self.avg_utility = 0
         for agent in self.agents:
             agent.reset()
-
-    
-# class DataCollector_v0_0(mesa.datacollection):
-    # how do you initialize this?
-    # https://mesa.readthedocs.io/stable/apis/datacollection.html#datacollection.DataCollector
-class DataCollector_v0_0:
-    """
-    A class that sets up datacollection and provides simple helping methods to:
-    - collect each tick
-    - return pandas DataFrame 
-    - write rows into table logs
-    """
-    def collect(self,model):
-        pass
-    def add_event(self,tick,agent_id,event,value=None):
-        pass
-    def get_model_df(self):
-        pass
-
-    def get_agent_df(self):
-        pass
-
-    def get_events_df(self):
-        pass
