@@ -66,11 +66,12 @@ df_cons = df_cons[cons_cols]
 # - firm_data.csv : firm panel
 # - consumer_data.csv : consumer panel
 # ------------------------------------------------------------
-df_model.to_csv("model_data.csv", index=False)
-df_firm.to_csv("firm_data.csv", index=False)
-df_cons.to_csv("consumer_data.csv", index=False)
+df_model.to_csv("model_data_0_0.csv", index=False)
+df_firm.to_csv("firm_data_0_0.csv", index=False)
+df_cons.to_csv("consumer_data_0_0.csv", index=False)
 
-print("\nSaved model_data.csv, firm_data.csv and consumer_data.csv")
+print("\nSaved model_data_0_0.csv, firm_data_0_0.csv"
+" and consumer_data_0_0.csv")
 
 # ------------------------------------------------------------
 # 7) Quick sanity checks (print previews)
