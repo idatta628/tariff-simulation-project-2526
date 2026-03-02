@@ -35,13 +35,14 @@ class Consumer(mesa.Agent):
 
     Utility each period is u(C)=C^alpha where C is the CES composite.
     """
-    def __init__(self, model: mesa.Model, income=100.0, alpha=0.67, theta=0.6, sigma=4.0):
+    def __init__(self, model: mesa.Model):
         super().__init__(model)
         # static parameters
-        self.income = float(income)
-        self.alpha = float(alpha)
-        self.theta = float(theta)  # domestic taste weight
-        self.sigma = float(sigma)  # elasticity of substitution
+        self.income = self.model.income()
+        self.alpha = self.model.alpha()
+        self.theta = self.model.theta()
+        self.sigma = self.model.sigma()
+
         # dynamic parameters
         self.utility = 0.0
         self.consume_queue = []  # list[dict[firm_id, quantity]]
@@ -185,17 +186,14 @@ class Firm(mesa.Agent):
     """
     def __init__(self, model: mesa.Model,
                  origin="domestic",
-                 price=2.0,
-                 fixed_cost=3.0,
-                 adjust_rate=0.05,
-                 cost_params=(1, 2)):
+                 ):
         super().__init__(model)
         self.origin = origin
-        self.cost_params = cost_params
-        self.adjust_rate = adjust_rate
-        self.fixed_cost = fixed_cost
+        self.cost_params = self.model.cost_params()
+        self.adjust_rate = self.model.adjust_rate()
+        self.fixed_cost = self.model.fixed_cost()
         self.money = 0.0
-        self.price = float(price)
+        self.price = self.model.price()
         self.profit = [0.0, 0.0]
 
     def produce(self, demand):

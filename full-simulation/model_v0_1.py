@@ -11,49 +11,72 @@ class Model(mesa.Model):
     - Consumers allocate spending between domestic/import using CES Armington demand
     - Tariff shock schedule: import prices are multiplied by (1+tau_t)
     - Keeps your original multi-stage step ordering and firm price updating rule
+
+    All inputs to the class initialization are callables (as denoted by lambda),
+    which allows for distributions and other functions to determine agent
+    parameters.
     """
     def __init__(
-        self,
+        self, 
+        # initial agent counts (fixed ints)
         consumer_num=100,
         firm_num_domestic=1,
         firm_num_import=1,
         seed=None,
-        # Armington params (consumer side)
-        theta=0.6,
-        sigma=4.0,
-        alpha=0.67,
-        income=100.0,
-        # tariff schedule params
-        tau_base=0.0,
-        tau_shock=0.25,
-        shock_start=10,
-        shock_end=30,
+        # Armington params (consumer side, accepts float distributions)
+        theta=lambda:0.6,
+        sigma=lambda:4.0,
+        alpha=lambda:0.67,
+        income=lambda:100.0,
+        # Armington param (firm side, accepts float distributions)
+        price=lambda:2.0,
+        fixed_cost=lambda:3.0,
+        adjust_rate=lambda:0.05,
+        cost_params=lambda:(1.0,2.0), # callable must return (float, float)
+        # tariff schedule params, use distributions for random tariffs
+        tau_base=lambda:0.0,
+        tau_shock=lambda:0.25,
+        shock_start=lambda:10, # make sure callable returns int
+        shock_end=lambda:30, # make sure callable returns int
         # dynamics options
         carry_wealth=False,
         carry_firm_cash=False,
     ):
         super().__init__(seed=seed)
 
-        self.num_consumers = int(consumer_num)
-        self.num_firms_domestic = int(firm_num_domestic)
-        self.num_firms_import = int(firm_num_import)
+        # draw model-level parameters from callables
+        self.num_consumers = consumer_num
+        self.num_firms_domestic = firm_num_domestic
+        self.num_firms_import = firm_num_import
         self.num_firms = self.num_firms_domestic + self.num_firms_import
 
-        # policy / schedule
-        self.tau_base = float(tau_base)
-        self.tau_shock = float(tau_shock)
-        self.shock_start = int(shock_start)
-        self.shock_end = int(shock_end)
-        self.tau = self.tau_base  # current tariff rate
+        # Armington parameters (consumer)
+        self.theta = theta
+        self.sigma = sigma
+        self.alpha = alpha
+        self.income = income
+
+        # Armington parameters (firm)
+        self.price = price
+        self.fixed_cost = fixed_cost
+        self.adjust_rate = adjust_rate
+        self.cost_params = cost_params
+
+        # tariff schedule
+        self.tau_base = tau_base()
+        self.tau_shock = tau_shock()
+        self.shock_start = shock_start()
+        self.shock_end = max(self.shock_start + 1, shock_end())
+        self.tau = self.tau_base
 
         # behavior flags
-        self.carry_wealth = bool(carry_wealth)
-        self.carry_firm_cash = bool(carry_firm_cash)
+        self.carry_wealth = carry_wealth
+        self.carry_firm_cash = carry_firm_cash
 
         # create agents (keep your create_agents approach)
         Firm.create_agents(model=self, n=self.num_firms_domestic, origin="domestic")
         Firm.create_agents(model=self, n=self.num_firms_import, origin="import")
-        Consumer.create_agents(model=self, n=self.num_consumers, income=income, alpha=alpha, theta=theta, sigma=sigma)
+        Consumer.create_agents(model=self, n=self.num_consumers,)
 
         # convenient lookup for firms by id
         self.firms = {a.unique_id: a for a in self.agents if isinstance(a, Firm)}

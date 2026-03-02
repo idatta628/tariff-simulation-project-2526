@@ -17,25 +17,7 @@ from model_v0_1 import Model
 # ------------------------------------------------------------
 # 1) Initialize the model (adjust params here)
 # ------------------------------------------------------------
-m = Model(
-    consumer_num=100,
-    firm_num_domestic=1,
-    firm_num_import=1,
-    seed=1,
-    # Armington preference params
-    theta=0.6,      # domestic preference weight (0..1)
-    sigma=4.0,      # elasticity of substitution (>1 typical)
-    alpha=0.67,     # utility curvature on composite
-    income=100.0,   # per-period income
-    # Tariff schedule
-    tau_base=0.0,   # baseline tariff
-    tau_shock=0.25, # additional tariff during shock window (e.g., 25%)
-    shock_start=10, # start period index (inclusive)
-    shock_end=30,   # end period index (exclusive)
-    # Optional dynamics
-    carry_wealth=False,
-    carry_firm_cash=False,
-)
+m = Model(seed=1) # default instantiation of model
 
 # ------------------------------------------------------------
 # 2) Run the simulation for T time steps (periods)
