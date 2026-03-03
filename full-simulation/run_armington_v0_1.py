@@ -108,13 +108,15 @@ df_var_cons = df_var_cons[cons_cols]
 # ------------------------------------------------------------
 # 6) Save outputs to CSV files
 # ------------------------------------------------------------
-df_model.to_csv("model_data_v0_1.csv", index=False)
-df_firm.to_csv("firm_data_v0_1.csv", index=False)
-df_cons.to_csv("consumer_data_v0_1.csv", index=False)
+save_directory = "archive-simulations/v0_1"
 
-df_var_model.to_csv("model_var_data_v0_1.csv", index=False)
-df_var_firm.to_csv("firm_var_data_v0_1.csv", index=False)
-df_var_cons.to_csv("consumer_var_data_v0_1.csv", index=False)
+df_model.to_csv(f"{save_directory}/model_data_v0_1.csv", index=False)
+df_firm.to_csv(f"{save_directory}/firm_data_v0_1.csv", index=False)
+df_cons.to_csv(f"{save_directory}/consumer_data_v0_1.csv", index=False)
+
+df_var_model.to_csv(f"{save_directory}/model_var_data_v0_1.csv", index=False)
+df_var_firm.to_csv(f"{save_directory}/firm_var_data_v0_1.csv", index=False)
+df_var_cons.to_csv(f"{save_directory}/consumer_var_data_v0_1.csv", index=False)
 
 print("\nSaved simulation files.")
 
