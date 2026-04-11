@@ -12,5 +12,6 @@ env/
 
 # Outputs
 *.csv
+full-simulation/results
 
 prototype-simulations/mesa_playing.ipynb

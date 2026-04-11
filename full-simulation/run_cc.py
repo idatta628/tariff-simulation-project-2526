@@ -103,7 +103,7 @@ def run_seed(seed, scenario, out_dir, num_households=100, num_steps=1000):
 
 
 def main():
-	seeds = list(range(1, 101))
+	seeds = list(range(1, 11))
 	num_steps = 1000
 	num_households = 100
 

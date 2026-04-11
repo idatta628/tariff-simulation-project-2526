@@ -11,7 +11,14 @@ class TariffModel(Model):
                  seed=None):
         super().__init__(seed=seed)
 
-        # Create firm
+        # simulation time (used instead of a Mesa scheduler)
+        self.time = 0
+
+        # agent registry for Mesa Agent registration
+        self._next_agent_id = 0
+        self._agents = []
+
+        # Create firm and government (Mesa Agent will call register_agent)
         self.firm = Firm(self, **firm_params)
 
         # Create government
@@ -21,8 +28,17 @@ class TariffModel(Model):
         self.households = []
         for i in range(N_households):
             params = household_param_dist(i)  # function that draws hetero params
-            h = Household(i+1, self, **params)
+            h = Household(self, **params)
             self.households.append(h)
+
+        # Minimal schedule-like object so DataCollector can find agents and time
+        class _Sched:
+            pass
+
+        self.schedule = _Sched()
+        # point schedule.agents to our internal agent registry populated via register_agent
+        self.schedule.agents = self._agents
+        self.schedule.time = self.time
 
         # Data collector: collect prices, factor prices, aggregates, and agent-level variables
         self.datacollector = DataCollector(
@@ -56,6 +72,11 @@ class TariffModel(Model):
             }
         )
 
+    def register_agent(self, agent):
+        """Register an agent and assign a unique_id (used by Mesa Agent)."""
+        self._next_agent_id += 1
+        agent.unique_id = self._next_agent_id
+        self._agents.append(agent)
     def step(self):
 
         # 1. Government distributes transfers from last period
@@ -73,7 +94,9 @@ class TariffModel(Model):
 
         # 5. Advance time
         self.time += 1
+        # keep schedule.time in sync for DataCollector and other uses
+        if hasattr(self, "schedule"):
+            self.schedule.time = self.time
 
         # 6. Collect data
         self.datacollector.collect(self)
-

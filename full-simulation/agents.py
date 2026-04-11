@@ -1,9 +1,14 @@
 from mesa import Agent
 import numpy as np
 
+# Numerical safeguards
+P_MIN = 1e-8
+Q_MIN = 1e-12
+S_MIN = 1e-12
+
 
 class Household(Agent):
-    def __init__(self,  model,
+    def __init__(self, model,
                  L0, K0, n, s,
                  theta, alpha, N,
                  lambda_p, lambda_w, lambda_r,
@@ -105,7 +110,9 @@ class Household(Agent):
         firm = self.model.firm
 
         # Households face GROSS prices
-        p = firm.p_gross
+        # copy and clamp gross prices to avoid zero-division
+        p_raw = firm.p_gross
+        p = {k: max(float(p_raw.get(k, 0.0)), P_MIN) for k in p_raw}
 
         # Current resources
         transfer_t = self.model.gov.transfer_for(self)
@@ -135,9 +142,14 @@ class Household(Agent):
 
         # CES shares
         def ces_shares(p_d, p_m, delta, sigma):
+            # clamp prices
+            p_d = max(float(p_d), P_MIN)
+            p_m = max(float(p_m), P_MIN)
             if sigma == 1:
-                return delta, 1 - delta
+                return float(delta), float(1 - delta)
             den = delta * p_d**(1 - sigma) + (1 - delta) * p_m**(1 - sigma)
+            if den == 0 or not np.isfinite(den):
+                return float(delta), float(1 - delta)
             s_d = delta * p_d**(1 - sigma) / den
             s_m = (1 - delta) * p_m**(1 - sigma) / den
             return float(s_d), float(s_m)
@@ -150,10 +162,11 @@ class Household(Agent):
             E_x = self.theta * E
             E_y = (1 - self.theta) * E
 
-            xd = (s_xd * E_x) / p["xd"]
-            xm = (s_xm * E_x) / p["xm"]
-            yd = (s_yd * E_y) / p["yd"]
-            ym = (s_ym * E_y) / p["ym"]
+            # avoid division by (near) zero prices
+            xd = (s_xd * E_x) / max(p.get("xd", P_MIN), P_MIN)
+            xm = (s_xm * E_x) / max(p.get("xm", P_MIN), P_MIN)
+            yd = (s_yd * E_y) / max(p.get("yd", P_MIN), P_MIN)
+            ym = (s_ym * E_y) / max(p.get("ym", P_MIN), P_MIN)
 
             return self.inst_utility(xd, xm, yd, ym)
 
@@ -187,10 +200,11 @@ class Household(Agent):
         E0_x = self.theta * E0
         E0_y = (1 - self.theta) * E0
 
-        xd = (s_xd * E0_x) / p["xd"]
-        xm = (s_xm * E0_x) / p["xm"]
-        yd = (s_yd * E0_y) / p["yd"]
-        ym = (s_ym * E0_y) / p["ym"]
+        # clamp denominators to avoid division by zero
+        xd = (s_xd * E0_x) / max(p.get("xd", P_MIN), P_MIN)
+        xm = (s_xm * E0_x) / max(p.get("xm", P_MIN), P_MIN)
+        yd = (s_yd * E0_y) / max(p.get("yd", P_MIN), P_MIN)
+        ym = (s_ym * E0_y) / max(p.get("ym", P_MIN), P_MIN)
 
         # Spending at gross prices
         spending_now = (
@@ -233,16 +247,28 @@ class Household(Agent):
 # ----------------------------------------------------------------------
 
 def aggregate_q(delta, qd, qm, sigma):
+    # clamp quantities to avoid log(0) or zero**power issues
+    qd = max(float(qd), Q_MIN)
+    qm = max(float(qm), Q_MIN)
     if sigma == 1:
-        return np.exp(delta * np.log(qd) + (1 - delta) * np.log(qm))
+        return float(np.exp(delta * np.log(qd) + (1 - delta) * np.log(qm)))
+    # guard against sigma == 0
+    if sigma == 0:
+        return float(delta * qd + (1 - delta) * qm)
     weight = (sigma - 1) / sigma
-    return (delta * qd**weight + (1 - delta) * qm**weight) ** (1 / weight)
+    val = (delta * qd**weight + (1 - delta) * qm**weight) ** (1 / weight)
+    return float(val)
 
 
 def aggregate_p(p_d, p_m, delta, sigma):
+    # clamp prices to avoid zero/negative values
+    p_d = max(float(p_d), P_MIN)
+    p_m = max(float(p_m), P_MIN)
     if sigma == 1:
-        return np.exp(delta * np.log(p_d) + (1 - delta) * np.log(p_m))
-    return (delta * p_d**(1 - sigma) + (1 - delta) * p_m**(1 - sigma)) ** (1 / (1 - sigma))
+        return float(np.exp(delta * np.log(p_d) + (1 - delta) * np.log(p_m)))
+    # guard against 1 - sigma == 0 handled above
+    val = (delta * p_d**(1 - sigma) + (1 - delta) * p_m**(1 - sigma)) ** (1 / (1 - sigma))
+    return float(val)
 
 class Firm(Agent):
     GOODS = ["xd", "xm", "yd", "ym"]
@@ -377,9 +403,23 @@ class Firm(Agent):
         for g in self.GOODS:
             self.s[g] += self.eta_s * (z[g] - z_bar) * self.s[g]
 
-        total = sum(self.s.values())
+        # Prevent degenerate total (zero or non-finite) by clipping then renormalizing
         for g in self.GOODS:
-            self.s[g] /= total
+            if not np.isfinite(self.s[g]):
+                self.s[g] = S_MIN
+            # ensure non-negative and at least S_MIN
+            if self.s[g] < S_MIN:
+                self.s[g] = S_MIN
+
+        total = sum(self.s.values())
+        if total <= 0 or not np.isfinite(total):
+            # fallback to uniform shares
+            uniform = 1.0 / len(self.GOODS)
+            for g in self.GOODS:
+                self.s[g] = uniform
+        else:
+            for g in self.GOODS:
+                self.s[g] /= total
 
     # --- convert shares into production levels ---
 
@@ -443,7 +483,7 @@ class Government(Agent):
         self.transfers = {}  # household_id -> transfer for current period
 
     def collect_tariff(self):
-        t = self.model.schedule.time
+        t = getattr(self.model, "time", 0)
         if self.start is None or (t < self.start) or (self.end is not None and t > self.end):
             self.revenue_buffer = 0.0
             return
