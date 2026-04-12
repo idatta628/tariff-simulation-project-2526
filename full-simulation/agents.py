@@ -396,7 +396,9 @@ class Firm(Agent):
         for g in self.GOODS:
             margin = self.p[g] - self.c[g]
             delta_I = self.y[g] - self.q[g]
-            z[g] = -self.alpha_m * margin - self.alpha_I * delta_I
+            # Positive margins should increase a good's attractiveness;
+            # inventory surpluses should reduce it.
+            z[g] = self.alpha_m * margin - self.alpha_I * delta_I
 
         z_bar = sum(self.s[g] * z[g] for g in self.GOODS)
 
@@ -443,34 +445,48 @@ class Firm(Agent):
 
     def update_factor_prices(self):
         profit = self.compute_profit()
-        self.w += self.eta_w * profit
-        self.r += self.eta_r * profit
+        # Scale factor price updates by factor endowments to avoid large
+        # jumps when profit is large. Allocate adjustment proportional to
+        # production exponents (beta_L, beta_K) as a simple split.
+        L_total = sum(h.L for h in self.model.households)
+        K_total = sum(h.K for h in self.model.households)
+        # compute per-unit adjustments (guard divisors)
+        if L_total > 0:
+            delta_w = self.eta_w * (profit * (self.beta_L) / (L_total + 1e-12))
+        else:
+            delta_w = 0.0
+        if K_total > 0:
+            delta_r = self.eta_r * (profit * (self.beta_K) / (K_total + 1e-12))
+        else:
+            delta_r = 0.0
+
+        self.w += float(delta_w)
+        self.r += float(delta_r)
         self.w = max(1e-4, self.w)
         self.r = max(1e-4, self.r)
 
     # --- Mesa step ---
 
     def step(self):
-        # 1. Aggregate demand
+        # 1. Compute profit based on last period’s demand
+        self.update_factor_prices()
+
+        # 2. Clear demand for next period
         self.clear_demand()
 
-        # 2. Update inventories
+        # 3. Update inventories
         self.update_inventories()
 
-        # 3. Update net prices toward zero margins
+        # 4. Update prices
         self.update_goods_prices()
-
-        # 4. Update gross prices from tariff
         self.update_gross_prices_from_tariff()
 
         # 5. Update production shares
         self.update_production_shares()
 
-        # 6. Convert shares into actual production
+        # 6. Update production levels
         self.update_production_levels()
 
-        # 7. Update factor prices toward zero aggregate profit
-        self.update_factor_prices()
 
 
 class Government(Agent):

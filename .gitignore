@@ -13,5 +13,8 @@ env/
 # Outputs
 *.csv
 full-simulation/results
+full-simulation/results_ec
+
+full-simulation/debug_scripts
 
 prototype-simulations/mesa_playing.ipynb

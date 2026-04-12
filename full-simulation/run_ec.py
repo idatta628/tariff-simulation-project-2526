@@ -1,0 +1,119 @@
+"""
+Run comparative simulations across random seeds and save data.
+
+Creates homogeneous and heterogeneous scenarios and stores datacollector outputs.
+"""
+
+from model import TariffModel
+import numpy as np
+import pandas as pd
+from pathlib import Path
+import json
+import os
+
+
+def make_homogeneous_household_dist(theta=0.5, dx=0.5, dy=0.5, N_lookahead=1):
+	const = dict(
+		L0=1.0, K0=1.0, n=0.0, s=0.0,
+		theta=float(theta), alpha=0.95, N=int(N_lookahead),
+		lambda_p=0.5, lambda_w=0.5, lambda_r=0.5,
+		dx=float(dx), dy=float(dy),
+		sigma_x=1.0, sigma_y=1.0
+	)
+
+	def dist(i):
+		return const.copy()
+
+	return dist
+
+
+def make_heterogeneous_household_dist(rng, theta_loc=0.5, theta_scale=0.05, phi_loc=0.5, phi_scale=0.05, N_lookahead=1):
+	def dist(i):
+		theta = float(np.clip(rng.normal(theta_loc, theta_scale), 0.01, 0.99))
+		phi = float(np.clip(rng.normal(phi_loc, phi_scale), 0.01, 0.99))
+		return dict(
+			L0=1.0, K0=1.0, n=0.0, s=0.0,
+			theta=theta, alpha=0.95, N=int(N_lookahead),
+			lambda_p=1.0, lambda_w=1.0, lambda_r=1.0,
+			dx=phi, dy=phi,
+			sigma_x=1.0, sigma_y=1.0
+		)
+
+	return dist
+
+
+def run_seed(seed, scenario, out_dir, num_households=100, num_steps=1000):
+	rng = np.random.RandomState(seed)
+
+	# Government parameters: collect tariffs from time 500 onward
+	gov_params = {"tau": 0.1, "start": 500, "end": None}
+
+	# Base firm parameters with defaults
+	base_firm = dict(
+		z=1.0, beta_L=0.5, beta_K=0.5,
+		np_price=0.1, alpha_m=0.1, alpha_I=0.1, eta_s=0.1,
+		eta_w=0.1, eta_r=0.1, c_d=0.5, c_m=0.5
+	)
+
+	if scenario == "homogeneous":
+		household_dist = make_homogeneous_household_dist(theta=0.5, dx=0.5, dy=0.5, N_lookahead=1)
+		firm_params = base_firm.copy()
+	else:
+		household_dist = make_heterogeneous_household_dist(rng)
+		firm_params = base_firm.copy()
+		# draw heterogeneous firm update speeds around 0.1
+		firm_params["eta_w"] = float(max(1e-4, rng.normal(0.1, 0.02)))
+		firm_params["eta_r"] = float(max(1e-4, rng.normal(0.1, 0.02)))
+
+	# Instantiate model with deterministic seeds
+	model = TariffModel(
+		N_households=num_households,
+		household_param_dist=household_dist,
+		firm_params=firm_params,
+		gov_params=gov_params,
+		seed=int(seed),
+	)
+
+	# Run
+	for t in range(num_steps):
+		model.step()
+
+	# Collect and save
+	model_df = model.datacollector.get_model_vars_dataframe()
+	agent_df = model.datacollector.get_agent_vars_dataframe()
+
+	out_dir = Path(out_dir)
+	out_dir.mkdir(parents=True, exist_ok=True)
+
+	model_df.to_csv(out_dir / f"seed_{seed:03d}_model.csv")
+	agent_df.to_csv(out_dir / f"seed_{seed:03d}_agents.csv")
+
+	meta = {
+		"seed": int(seed),
+		"scenario": scenario,
+		"num_households": int(num_households),
+		"num_steps": int(num_steps),
+		"firm_params": firm_params,
+		"gov_params": gov_params,
+	}
+	with open(out_dir / f"seed_{seed:03d}_meta.json", "w") as f:
+		json.dump(meta, f, indent=2)
+
+	return out_dir / f"seed_{seed:03d}_model.csv"
+
+
+def main():
+	seeds = list(range(1, 11))
+	num_steps = 1000
+	num_households = 100
+
+	base_results = Path(__file__).resolve().parent / "results_ec"
+	for seed in seeds:
+		for scenario in ("homogeneous", "heterogeneous"):
+			out = base_results / scenario
+			print(f"Running seed {seed} scenario {scenario} -> {out}")
+			run_seed(seed, scenario, out, num_households=num_households, num_steps=num_steps)
+
+
+if __name__ == "__main__":
+	main()
