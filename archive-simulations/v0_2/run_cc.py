@@ -50,9 +50,9 @@ def run_seed(seed, scenario, out_dir, num_households=100, num_steps=200):
 
 	# Base firm parameters with defaults
 	base_firm = dict(
-		z=1.0, beta_L=0.5, beta_K=0.5,
+		z=2.0, beta_L=0.5, beta_K=0.5,
 		np_price=0.01, alpha_m=0.01, alpha_I=0.01, eta_s=0.01,
-		eta_w=0.01, eta_r=0.01, c_d=0.5, c_m=0.5
+		eta_w=0.01, eta_r=0.01, c_d=2.0, c_m=2.0
 	)
 
 	if scenario == "homogeneous":

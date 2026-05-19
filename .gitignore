@@ -12,8 +12,11 @@ env/
 
 # Outputs
 *.csv
-full-simulation/results
-full-simulation/results_ec
+archive-simulations/v0_2/results
+archive-simulations/v0_2/results_ec
+archive-simulations/v0_2/results_ee
+archive-simulations/v0_2/results_ce
+archive-simulations/v0_2/results\sweep
 
 full-simulation/debug_scripts
 

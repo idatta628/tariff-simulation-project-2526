@@ -8,37 +8,50 @@ S_MIN = 1e-12
 
 
 class Household(Agent):
+    """Household without factor-market income forecasts.
+
+    Compatible constructor signature with the original `Household` so
+    existing household-parameter factories continue to work. Instead of
+    forecasting wages/rental rates the household forms an inflation
+    expectation and uses a simple exogenous income endowment per unit of
+    `L` and `K`.
+    """
     def __init__(self, model,
                  L0, K0, n, s,
-                 theta, alpha, N,
+                 gamma, alpha, N, L,
                  lambda_p, lambda_w, lambda_r,
-                 dx, dy, sigma_x, sigma_y):
+                 delta_x, delta_y, sigma_x, sigma_y,
+                 income_unit=1.0):
         super().__init__(model)
 
         # Endowments and growth
-        self.L = L0
-        self.K = K0
-        self.n = n
-        self.s = s
+        self.L = L0             # initial labor endowment
+        self.K = K0             # initial capital endowment
+        self.n = n              # labor stock growth rate
+        self.s = s              # capital stock growth rate
 
         # Preferences
-        self.theta = theta      # Cobb-Douglas share on x
+        self.gamma = gamma      # Cobb-Douglas share on x
         self.alpha = alpha      # discount factor
         self.N = int(N)         # lookahead horizon
-        self.dx = dx            # home bias for x
-        self.dy = dy            # home bias for y
+        self.delta_x = delta_x  # home bias for x
+        self.delta_y = delta_y  # home bias for y
         self.sigma_x = sigma_x  # CES elasticity for x
         self.sigma_y = sigma_y  # CES elasticity for y
 
-        # Sticky expectations
+        # Expectation weights
+        self.L = int(L)         # lookback parameter
         self.lambda_p = lambda_p
+        # keep lambda_w, lambda_r arguments for compatibility (unused)
         self.lambda_w = lambda_w
         self.lambda_r = lambda_r
 
         # Expected aggregates
-        self.p_hat = None
-        self.w_hat = None
-        self.r_hat = None
+        self.p_hat = None           # expected price level
+        self.inflation_hat = 0.0    # expected inflation (simple scalar)
+
+        # Income endowment per unit of L+K (nominal)
+        self.income_unit = float(income_unit)
 
         # Money / assets
         self.money = 0.0
@@ -55,45 +68,36 @@ class Household(Agent):
         self.K *= (1 + self.s)
 
     # ------------------------------------------------------------------
-    # Sticky expectations
+    # Sticky expectations (price-level + simple inflation expectation)
     # ------------------------------------------------------------------
     def update_expectations(self):
         firm = self.model.firm
         Px_current, Py_current = firm.get_aggregate_gross_prices()
 
         # Expected aggregate price level (single p_hat)
+        new_p = 0.5 * (Px_current + Py_current)
         if self.p_hat is None:
-            self.p_hat = 0.5 * (Px_current + Py_current)
+            self.p_hat = float(new_p)
+            self.inflation_hat = 0.0
         else:
+            prev = float(self.p_hat)
             self.p_hat = (
-                self.lambda_p * 0.5 * (Px_current + Py_current)
+                self.lambda_p * float(new_p)
                 + (1 - self.lambda_p) * self.p_hat
             )
-
-        # Expected wage
-        if self.w_hat is None:
-            self.w_hat = firm.w
-        else:
-            self.w_hat = (
-                self.lambda_w * firm.w +
-                (1 - self.lambda_w) * self.w_hat
-            )
-
-        # Expected rental rate
-        if self.r_hat is None:
-            self.r_hat = firm.r
-        else:
-            self.r_hat = (
-                self.lambda_r * firm.r +
-                (1 - self.lambda_r) * self.r_hat
-            )
+            # simple expected inflation (proportional change), smoothed
+            if prev > 0:
+                realized_infl = (float(new_p) - prev) / prev
+                self.inflation_hat = (
+                    self.lambda_p * realized_infl + (1 - self.lambda_p) * self.inflation_hat
+                )
 
     # ------------------------------------------------------------------
-    # Income
+    # Income (no factor markets: exogenous endowment income)
     # ------------------------------------------------------------------
     def compute_income(self):
-        firm = self.model.firm
-        return firm.w * self.L + firm.r * self.K
+        # Nominal income based on L and K and a constant per-unit income
+        return self.income_unit * (self.L + self.K)
 
     # ------------------------------------------------------------------
     # CES aggregation helpers
@@ -110,7 +114,6 @@ class Household(Agent):
         firm = self.model.firm
 
         # Households face GROSS prices
-        # copy and clamp gross prices to avoid zero-division
         p_raw = firm.p_gross
         p = {k: max(float(p_raw.get(k, 0.0)), P_MIN) for k in p_raw}
 
@@ -118,7 +121,8 @@ class Household(Agent):
         transfer_t = self.model.gov.transfer_for(self)
         current_resources = float(self.money + income_t + transfer_t)
 
-        # Expected incomes for future periods
+        # Expected incomes for future periods: use income_unit and expected
+        # growth of endowments; adjust nominally by expected inflation.
         incomes = np.zeros(self.N)
         incomes[0] = income_t
 
@@ -128,7 +132,8 @@ class Household(Agent):
         for t in range(1, self.N):
             L_future = L0 * ((1 + self.n) ** t)
             K_future = K0 * ((1 + self.s) ** t)
-            incomes[t] = float(self.w_hat * L_future + self.r_hat * K_future)
+            # adjust future nominal incomes by expected inflation
+            incomes[t] = float(self.income_unit * (L_future + K_future) * ((1.0 + self.inflation_hat) ** t))
 
         # Spending bounds
         ub = np.zeros(self.N)
@@ -270,6 +275,7 @@ def aggregate_p(p_d, p_m, delta, sigma):
     val = (delta * p_d**(1 - sigma) + (1 - delta) * p_m**(1 - sigma)) ** (1 / (1 - sigma))
     return float(val)
 
+
 class Firm(Agent):
     GOODS = ["xd", "xm", "yd", "ym"]
 
@@ -278,17 +284,15 @@ class Firm(Agent):
                  np_price,
                  alpha_m, alpha_I, eta_s,
                  eta_w, eta_r,
-                 c_d, c_m):
+                 c_d, c_m,
+                 eta_d=0.0,
+                 fixed_cost=0.0):
         super().__init__(model)
 
         # Production function parameters
         self.z = z
         self.beta_L = beta_L
         self.beta_K = beta_K
-
-        # Factor prices
-        self.w = 1.0
-        self.r = 1.0
 
         # Net prices (what firm receives)
         self.p = {g: 1.0 for g in self.GOODS}
@@ -311,6 +315,8 @@ class Firm(Agent):
         self.y = {g: 0.0 for g in self.GOODS}
         self.q = {g: 0.0 for g in self.GOODS}
         self.I = {g: 0.0 for g in self.GOODS}
+        # Actual sales (fulfilled demand) in the current period
+        self.sales = {g: 0.0 for g in self.GOODS}
 
         # Demand buffer
         self._demand_buffer = []
@@ -320,8 +326,11 @@ class Firm(Agent):
         self.alpha_m = alpha_m        # weight on margin in share update
         self.alpha_I = alpha_I        # weight on inventory drift
         self.eta_s = eta_s            # share adjustment speed
-        self.eta_w = eta_w            # wage update speed
-        self.eta_r = eta_r            # rental rate update speed
+        # eta_w and eta_r kept in signature for compatibility (unused)
+        self.eta_w = eta_w
+        self.eta_r = eta_r
+        self.eta_d = eta_d            # demand-supply price response
+        self.fixed_cost = float(fixed_cost)
 
     # --- production capacity ---
 
@@ -356,6 +365,24 @@ class Firm(Agent):
                 self.q[g] += bundle[g]
         self._demand_buffer = []
 
+    # --- compute sales and update inventories based on available supply ---
+    def settle_sales_and_update_inventories(self):
+        # Keep a copy of previous inventory
+        I_prev = {g: float(self.I.get(g, 0.0)) for g in self.GOODS}
+        sold = {}
+        for g in self.GOODS:
+            available = float(self.y.get(g, 0.0)) + max(0.0, I_prev.get(g, 0.0))
+            demand = float(self.q.get(g, 0.0))
+            sold_g = min(demand, available)
+            sold[g] = sold_g
+
+        # update sales record
+        self.sales = {g: float(sold[g]) for g in self.GOODS}
+
+        # update inventories (never go below zero)
+        for g in self.GOODS:
+            self.I[g] = I_prev.get(g, 0.0) + float(self.y.get(g, 0.0)) - float(self.sales.get(g, 0.0))
+
     # --- spending at gross prices ---
 
     def compute_gross_spending(self, xd, xm, yd, ym):
@@ -386,8 +413,22 @@ class Firm(Agent):
     def update_goods_prices(self):
         for g in self.GOODS:
             margin = self.p[g] - self.c[g]
+            # move net prices partly toward zero profit margins
             self.p[g] -= self.np_price * margin
-            self.p[g] = max(1e-4, self.p[g])
+
+            # adjust prices in response to unmet demand: if demand > sales,
+            # raise price slightly; if sales > demand, lower price slightly.
+            qg = float(self.q.get(g, 0.0))
+            sold = float(self.sales.get(g, 0.0))
+            denom = (qg + sold) + P_MIN
+            diff_norm = (qg - sold) / denom
+            # multiplicative adjustment, but cap changes per step to avoid large swings
+            factor = 1.0 + float(self.eta_d) * diff_norm
+            factor = np.clip(factor, 1.0 - 0.1, 1.0 + 0.1)
+            self.p[g] *= float(factor)
+
+            # clamp
+            self.p[g] = max(P_MIN, float(self.p[g]))
 
     # --- production share update (replicator dynamics) ---
 
@@ -397,8 +438,12 @@ class Firm(Agent):
             margin = self.p[g] - self.c[g]
             delta_I = self.y[g] - self.q[g]
             # Positive margins should increase a good's attractiveness;
-            # inventory surpluses should reduce it.
-            z[g] = self.alpha_m * margin - self.alpha_I * delta_I
+            # inventory surpluses should reduce it. Normalize to prevent
+            # excessively large z-values from destabilizing shares.
+            norm_margin = margin / max(1.0, abs(self.c.get(g, 1.0)), abs(self.p.get(g, 1.0)))
+            norm_delta_I = delta_I / (1.0 + abs(self.y.get(g, 0.0)))
+            z_val = self.alpha_m * norm_margin - self.alpha_I * norm_delta_I
+            z[g] = float(np.clip(z_val, -10.0, 10.0))
 
         z_bar = sum(self.s[g] * z[g] for g in self.GOODS)
 
@@ -433,58 +478,29 @@ class Firm(Agent):
         for g in self.GOODS:
             self.y[g] = self.s[g] * Q
 
-    # --- profit and factor prices ---
+    # --- profit ---
 
     def compute_profit(self):
-        # Firm receives net prices only
-        revenue = sum(self.p[g] * self.q[g] for g in self.GOODS)
-        L_total = sum(h.L for h in self.model.households)
-        K_total = sum(h.K for h in self.model.households)
-        factor_cost = self.w * L_total + self.r * K_total
-        return revenue - factor_cost
-
-    def update_factor_prices(self):
-        profit = self.compute_profit()
-        # Scale factor price updates by factor endowments to avoid large
-        # jumps when profit is large. Allocate adjustment proportional to
-        # production exponents (beta_L, beta_K) as a simple split.
-        L_total = sum(h.L for h in self.model.households)
-        K_total = sum(h.K for h in self.model.households)
-        # compute per-unit adjustments (guard divisors)
-        if L_total > 0:
-            delta_w = self.eta_w * (profit * (self.beta_L) / (L_total + 1e-12))
-        else:
-            delta_w = 0.0
-        if K_total > 0:
-            delta_r = self.eta_r * (profit * (self.beta_K) / (K_total + 1e-12))
-        else:
-            delta_r = 0.0
-
-        self.w += float(delta_w)
-        self.r += float(delta_r)
-        self.w = max(1e-4, self.w)
-        self.r = max(1e-4, self.r)
+        # Firm receives net prices only on actual sales
+        revenue = sum(float(self.p[g]) * float(self.sales.get(g, 0.0)) for g in self.GOODS)
+        return revenue - self.fixed_cost
 
     # --- Mesa step ---
 
     def step(self):
-        # 1. Compute profit based on last period’s demand
-        self.update_factor_prices()
+        # 1. Settle sales and update inventories based on available supply
+        self.settle_sales_and_update_inventories()
 
-        # 2. Clear demand for next period
-        self.clear_demand()
-
-        # 3. Update inventories
-        self.update_inventories()
-
-        # 4. Update prices
+        # 2. Update net prices toward zero margins and according to unmet demand
         self.update_goods_prices()
+
+        # 3. Update gross prices from tariff
         self.update_gross_prices_from_tariff()
 
-        # 5. Update production shares
+        # 4. Update production shares
         self.update_production_shares()
 
-        # 6. Update production levels
+        # 5. Convert shares into actual production for the next period
         self.update_production_levels()
 
 
@@ -505,9 +521,10 @@ class Government(Agent):
             return
 
         firm = self.model.firm
-        rev_xm = firm.p["xm"] * firm.q["xm"]
-        rev_ym = firm.p["ym"] * firm.q["ym"]
-        self.revenue_buffer = self.tau * (rev_xm + rev_ym)
+        # collect tariff only on actual import sales (net price * sold quantity)
+        rev_xm = float(firm.p.get("xm", 0.0)) * float(firm.sales.get("xm", 0.0))
+        rev_ym = float(firm.p.get("ym", 0.0)) * float(firm.sales.get("ym", 0.0))
+        self.revenue_buffer = float(self.tau) * (rev_xm + rev_ym)
 
     def distribute_transfers(self):
         households = self.model.households
@@ -525,4 +542,3 @@ class Government(Agent):
         self.collect_tariff()
         # 2. Distribute in this period
         self.distribute_transfers()
-
