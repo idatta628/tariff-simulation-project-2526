@@ -10,13 +10,18 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
+# informative documents
+*.pdf
+
 # Outputs
 *.csv
+*.json
 archive-simulations/v0_2/results
 archive-simulations/v0_2/results_ec
 archive-simulations/v0_2/results_ee
 archive-simulations/v0_2/results_ce
 archive-simulations/v0_2/results\sweep
+archive-simulations/v0_2/debug_scripts
 
 full-simulation/debug_scripts
 

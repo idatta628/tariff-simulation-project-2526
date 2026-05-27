@@ -8,537 +8,308 @@ S_MIN = 1e-12
 
 
 class Household(Agent):
-    """Household without factor-market income forecasts.
+    """Household implementing the overview_v1.md logic."""
 
-    Compatible constructor signature with the original `Household` so
-    existing household-parameter factories continue to work. Instead of
-    forecasting wages/rental rates the household forms an inflation
-    expectation and uses a simple exogenous income endowment per unit of
-    `L` and `K`.
-    """
-    def __init__(self, model,
-                 L0, K0, n, s,
-                 gamma, alpha, N, L,
-                 lambda_p, lambda_w, lambda_r,
-                 delta_x, delta_y, sigma_x, sigma_y,
-                 income_unit=1.0):
+    def __init__(self, model, s=0.0, gamma=0.5, L=1, lambda_p=1.0, eta=0.9,
+                 delta_x=0.6, delta_y=0.5, sigma_x=1.0, sigma_y=1.0, **kwargs):
         super().__init__(model)
 
-        # Endowments and growth
-        self.L = L0             # initial labor endowment
-        self.K = K0             # initial capital endowment
-        self.n = n              # labor stock growth rate
-        self.s = s              # capital stock growth rate
+        gamma = kwargs.get('theta', gamma)
+        L = int(kwargs.get('N', kwargs.get('N_lookahead', L)))
+        lambda_p = kwargs.get('lambda_p', kwargs.get('lambda_I', lambda_p))
+        delta_x = kwargs.get('dx', kwargs.get('delta_x', delta_x))
+        delta_y = kwargs.get('dy', kwargs.get('delta_y', delta_y))
+        sigma_x = kwargs.get('sigma_x', sigma_x)
+        sigma_y = kwargs.get('sigma_y', sigma_y)
+        s = float(kwargs.get('s', s))
 
-        # Preferences
-        self.gamma = gamma      # Cobb-Douglas share on x
-        self.alpha = alpha      # discount factor
-        self.N = int(N)         # lookahead horizon
-        self.delta_x = delta_x  # home bias for x
-        self.delta_y = delta_y  # home bias for y
-        self.sigma_x = sigma_x  # CES elasticity for x
-        self.sigma_y = sigma_y  # CES elasticity for y
+        self.s_share = float(s)
+        self.gamma = float(gamma)
+        self.L = int(L)
+        self.lambda_p = float(lambda_p)
+        self.eta = float(kwargs.get('eta', eta))
+        self.delta_x = float(delta_x)
+        self.delta_y = float(delta_y)
+        self.sigma_x = float(sigma_x)
+        self.sigma_y = float(sigma_y)
 
-        # Expectation weights
-        self.L = int(L)         # lookback parameter
-        self.lambda_p = lambda_p
-        # keep lambda_w, lambda_r arguments for compatibility (unused)
-        self.lambda_w = lambda_w
-        self.lambda_r = lambda_r
+        self.p_hat = None
+        self.inflation_hat = 0.0
+        self.g_hat = 0.0
+        self.price_history = []
 
-        # Expected aggregates
-        self.p_hat = None           # expected price level
-        self.inflation_hat = 0.0    # expected inflation (simple scalar)
-
-        # Income endowment per unit of L+K (nominal)
-        self.income_unit = float(income_unit)
-
-        # Money / assets
         self.money = 0.0
-
-        # Last-period choices
         self.xd = self.xm = 0.0
         self.yd = self.ym = 0.0
 
-    # ------------------------------------------------------------------
-    # Endowment updates
-    # ------------------------------------------------------------------
-    def update_endowments(self):
-        self.L *= (1 + self.n)
-        self.K *= (1 + self.s)
+    def get_price_level(self):
+        p_xd = self.model.firm.p_gross.get('xd', P_MIN)
+        p_xm = self.model.firm.p_gross.get('xm', P_MIN)
+        p_yd = self.model.firm.p_gross.get('yd', P_MIN)
+        p_ym = self.model.firm.p_gross.get('ym', P_MIN)
 
-    # ------------------------------------------------------------------
-    # Sticky expectations (price-level + simple inflation expectation)
-    # ------------------------------------------------------------------
-    def update_expectations(self):
-        firm = self.model.firm
-        Px_current, Py_current = firm.get_aggregate_gross_prices()
-
-        # Expected aggregate price level (single p_hat)
-        new_p = 0.5 * (Px_current + Py_current)
-        if self.p_hat is None:
-            self.p_hat = float(new_p)
-            self.inflation_hat = 0.0
-        else:
-            prev = float(self.p_hat)
-            self.p_hat = (
-                self.lambda_p * float(new_p)
-                + (1 - self.lambda_p) * self.p_hat
-            )
-            # simple expected inflation (proportional change), smoothed
-            if prev > 0:
-                realized_infl = (float(new_p) - prev) / prev
-                self.inflation_hat = (
-                    self.lambda_p * realized_infl + (1 - self.lambda_p) * self.inflation_hat
-                )
-
-    # ------------------------------------------------------------------
-    # Income (no factor markets: exogenous endowment income)
-    # ------------------------------------------------------------------
-    def compute_income(self):
-        # Nominal income based on L and K and a constant per-unit income
-        return self.income_unit * (self.L + self.K)
-
-    # ------------------------------------------------------------------
-    # CES aggregation helpers
-    # ------------------------------------------------------------------
-    def inst_utility(self, xd, xm, yd, ym):
-        x = aggregate_q(self.dx, xd, xm, self.sigma_x)
-        y = aggregate_q(self.dy, yd, ym, self.sigma_y)
-        return (x ** self.theta) * (y ** (1 - self.theta))
-
-    # ------------------------------------------------------------------
-    # N-period optimization (tariff-correct)
-    # ------------------------------------------------------------------
-    def optimize_consumption_path(self, income_t):
-        firm = self.model.firm
-
-        # Households face GROSS prices
-        p_raw = firm.p_gross
-        p = {k: max(float(p_raw.get(k, 0.0)), P_MIN) for k in p_raw}
-
-        # Current resources
-        transfer_t = self.model.gov.transfer_for(self)
-        current_resources = float(self.money + income_t + transfer_t)
-
-        # Expected incomes for future periods: use income_unit and expected
-        # growth of endowments; adjust nominally by expected inflation.
-        incomes = np.zeros(self.N)
-        incomes[0] = income_t
-
-        L0 = float(self.L)
-        K0 = float(self.K)
-
-        for t in range(1, self.N):
-            L_future = L0 * ((1 + self.n) ** t)
-            K_future = K0 * ((1 + self.s) ** t)
-            # adjust future nominal incomes by expected inflation
-            incomes[t] = float(self.income_unit * (L_future + K_future) * ((1.0 + self.inflation_hat) ** t))
-
-        # Spending bounds
-        ub = np.zeros(self.N)
-        ub[0] = max(0.0, current_resources)
-        if self.N > 1:
-            ub[1:] = np.maximum(0.0, incomes[1:])
-
-        # CES aggregate prices (gross)
-        P_x = aggregate_p(p["xd"], p["xm"], self.dx, self.sigma_x)
-        P_y = aggregate_p(p["yd"], p["ym"], self.dy, self.sigma_y)
-
-        # CES shares
-        def ces_shares(p_d, p_m, delta, sigma):
-            # clamp prices
+        def armington_price(p_d, p_m, delta, sigma):
             p_d = max(float(p_d), P_MIN)
             p_m = max(float(p_m), P_MIN)
-            if sigma == 1:
+            if sigma == 1.0:
+                return np.exp(delta * np.log(p_d) + (1 - delta) * np.log(p_m))
+            if sigma == 0.0:
+                return delta * p_d + (1 - delta) * p_m
+            return (delta * p_d ** (1 - sigma) + (1 - delta) * p_m ** (1 - sigma)) ** (1 / (1 - sigma))
+
+        P_x = armington_price(p_xd, p_xm, self.delta_x, self.sigma_x)
+        P_y = armington_price(p_yd, p_ym, self.delta_y, self.sigma_y)
+        return float(max((P_x ** self.gamma) * (P_y ** (1 - self.gamma)), P_MIN))
+
+    def update_expectations(self):
+        P_t = self.get_price_level()
+        self.price_history.append(P_t)
+        if len(self.price_history) > 3:
+            self.price_history.pop(0)
+
+        if len(self.price_history) >= 3:
+            P_tm2 = self.price_history[-3]
+            self.pi_t = (P_t - P_tm2) / max(P_tm2, P_MIN)
+        else:
+            self.pi_t = 0.0
+
+        g_history = getattr(self.model, 'gdp_history', [])
+        if len(g_history) >= 3:
+            Y_tm2 = g_history[-3]
+            self.g_t = (g_history[-1] - Y_tm2) / max(Y_tm2, P_MIN)
+        else:
+            self.g_t = 0.0
+
+        if self.p_hat is None:
+            self.p_hat = float(P_t)
+            self.inflation_hat = 0.0
+            self.g_hat = 0.0
+        else:
+            self.p_hat = self.lambda_p * float(P_t) + (1 - self.lambda_p) * self.p_hat
+            self.inflation_hat = self.lambda_p * self.pi_t + (1 - self.lambda_p) * self.inflation_hat
+            self.g_hat = self.lambda_p * self.g_t + (1 - self.lambda_p) * self.g_hat
+
+    def compute_income(self):
+        Y_prev = getattr(self.model, 'last_GDP', 0.0)
+        return float(self.s_share * float(Y_prev))
+
+    def allocate_armington(self, C):
+        p = self.model.firm.p_gross
+
+        def ces_shares(p_d, p_m, delta, sigma):
+            p_d = max(float(p_d), P_MIN)
+            p_m = max(float(p_m), P_MIN)
+            if sigma == 1.0:
                 return float(delta), float(1 - delta)
-            den = delta * p_d**(1 - sigma) + (1 - delta) * p_m**(1 - sigma)
+            den = delta * p_d ** (1 - sigma) + (1 - delta) * p_m ** (1 - sigma)
             if den == 0 or not np.isfinite(den):
                 return float(delta), float(1 - delta)
-            s_d = delta * p_d**(1 - sigma) / den
-            s_m = (1 - delta) * p_m**(1 - sigma) / den
+            s_d = delta * p_d ** (1 - sigma) / den
+            s_m = (1 - delta) * p_m ** (1 - sigma) / den
             return float(s_d), float(s_m)
 
-        s_xd, s_xm = ces_shares(p["xd"], p["xm"], self.dx, self.sigma_x)
-        s_yd, s_ym = ces_shares(p["yd"], p["ym"], self.dy, self.sigma_y)
+        s_xd, s_xm = ces_shares(p['xd'], p['xm'], self.delta_x, self.sigma_x)
+        s_yd, s_ym = ces_shares(p['yd'], p['ym'], self.delta_y, self.sigma_y)
 
-        # Utility from expenditure
-        def util_from_E(E):
-            E_x = self.theta * E
-            E_y = (1 - self.theta) * E
+        E_x = self.gamma * C
+        E_y = (1 - self.gamma) * C
 
-            # avoid division by (near) zero prices
-            xd = (s_xd * E_x) / max(p.get("xd", P_MIN), P_MIN)
-            xm = (s_xm * E_x) / max(p.get("xm", P_MIN), P_MIN)
-            yd = (s_yd * E_y) / max(p.get("yd", P_MIN), P_MIN)
-            ym = (s_ym * E_y) / max(p.get("ym", P_MIN), P_MIN)
+        xd = (s_xd * E_x) / max(p.get('xd', P_MIN), P_MIN)
+        xm = (s_xm * E_x) / max(p.get('xm', P_MIN), P_MIN)
+        yd = (s_yd * E_y) / max(p.get('yd', P_MIN), P_MIN)
+        ym = (s_ym * E_y) / max(p.get('ym', P_MIN), P_MIN)
+        return float(xd), float(xm), float(yd), float(ym)
 
-            return self.inst_utility(xd, xm, yd, ym)
-
-        # Objective for optimizer
-        def objective(M_vec):
-            total = 0.0
-            for t in range(self.N):
-                Et = max(0.0, float(M_vec[t]))
-                total += (self.alpha ** t) * util_from_E(Et)
-            return -total
-
-        # Bounds
-        bounds = [(0.0, float(ub_t)) for ub_t in ub]
-
-        # Initial guess
-        x0 = np.minimum(ub, np.maximum(0.0, incomes))
-
-        # Try scipy.optimize
-        try:
-            from scipy.optimize import minimize
-            res = minimize(objective, x0, bounds=bounds, method="SLSQP")
-            if res.success:
-                M_opt = np.maximum(0.0, np.minimum(ub, res.x))
-            else:
-                M_opt = x0.copy()
-        except Exception:
-            M_opt = x0.copy()
-
-        # First-period consumption
-        E0 = float(M_opt[0])
-        E0_x = self.theta * E0
-        E0_y = (1 - self.theta) * E0
-
-        # clamp denominators to avoid division by zero
-        xd = (s_xd * E0_x) / max(p.get("xd", P_MIN), P_MIN)
-        xm = (s_xm * E0_x) / max(p.get("xm", P_MIN), P_MIN)
-        yd = (s_yd * E0_y) / max(p.get("yd", P_MIN), P_MIN)
-        ym = (s_ym * E0_y) / max(p.get("ym", P_MIN), P_MIN)
-
-        # Spending at gross prices
-        spending_now = (
-            xd * p["xd"] +
-            xm * p["xm"] +
-            yd * p["yd"] +
-            ym * p["ym"]
-        )
-
-        saving_now = max(0.0, current_resources - spending_now)
-
-        return float(xd), float(xm), float(yd), float(ym), float(saving_now)
-
-    # ------------------------------------------------------------------
-    # Mesa step
-    # ------------------------------------------------------------------
-    def step(self):
-        self.update_endowments()
+    def choose_consumption(self, transfer=0.0):
         self.update_expectations()
+        income_nom = self.compute_income()
+        M_t = float(self.money + income_nom + transfer)
+        P_t = self.get_price_level()
 
-        income_t = self.compute_income()
+        if P_t <= 0:
+            real_now = 0.0
+        else:
+            real_now = income_nom / P_t
 
-        xd, xm, yd, ym, saving = self.optimize_consumption_path(income_t)
+        hat_r = (1 + self.g_hat) / max(1 + self.inflation_hat, P_MIN) - 1
+        future_sum = 0.0
+        for i in range(1, self.L + 1):
+            future_sum += real_now * ((1 + hat_r) ** i)
+        bar_y = (real_now + future_sum) / (self.L + 1)
 
-        # Register demand
-        self.model.firm.register_demand(self, xd, xm, yd, ym)
+        C = min(P_t * self.eta * bar_y, M_t)
+        xd, xm, yd, ym = self.allocate_armington(C)
 
-        # Spending at gross prices
-        spending = self.model.firm.compute_gross_spending(xd, xm, yd, ym)
+        spending = xd * self.model.firm.p_gross['xd'] + xm * self.model.firm.p_gross['xm']
+        spending += yd * self.model.firm.p_gross['yd'] + ym * self.model.firm.p_gross['ym']
+        saving = max(0.0, M_t - spending)
 
-        # Update money
-        self.money += income_t + self.model.gov.transfer_for(self) - spending - saving
-
-        # Store choices
+        self.money = float(saving)
         self.xd, self.xm, self.yd, self.ym = xd, xm, yd, ym
+        return xd, xm, yd, ym
 
+    def inst_utility(self, xd, xm, yd, ym):
+        def aggregate_q(delta, qd, qm, sigma):
+            qd = max(float(qd), Q_MIN)
+            qm = max(float(qm), Q_MIN)
+            if sigma == 1:
+                return float(np.exp(delta * np.log(qd) + (1 - delta) * np.log(qm)))
+            if sigma == 0:
+                return float(delta * qd + (1 - delta) * qm)
+            weight = (sigma - 1) / sigma
+            return float((delta * qd ** weight + (1 - delta) * qm ** weight) ** (1 / weight))
 
-# ----------------------------------------------------------------------
-# CES helper functions
-# ----------------------------------------------------------------------
-
-def aggregate_q(delta, qd, qm, sigma):
-    # clamp quantities to avoid log(0) or zero**power issues
-    qd = max(float(qd), Q_MIN)
-    qm = max(float(qm), Q_MIN)
-    if sigma == 1:
-        return float(np.exp(delta * np.log(qd) + (1 - delta) * np.log(qm)))
-    # guard against sigma == 0
-    if sigma == 0:
-        return float(delta * qd + (1 - delta) * qm)
-    weight = (sigma - 1) / sigma
-    val = (delta * qd**weight + (1 - delta) * qm**weight) ** (1 / weight)
-    return float(val)
-
-
-def aggregate_p(p_d, p_m, delta, sigma):
-    # clamp prices to avoid zero/negative values
-    p_d = max(float(p_d), P_MIN)
-    p_m = max(float(p_m), P_MIN)
-    if sigma == 1:
-        return float(np.exp(delta * np.log(p_d) + (1 - delta) * np.log(p_m)))
-    # guard against 1 - sigma == 0 handled above
-    val = (delta * p_d**(1 - sigma) + (1 - delta) * p_m**(1 - sigma)) ** (1 / (1 - sigma))
-    return float(val)
+        x = aggregate_q(self.delta_x, xd, xm, self.sigma_x)
+        y = aggregate_q(self.delta_y, yd, ym, self.sigma_y)
+        return float((x ** self.gamma) * (y ** (1 - self.gamma)))
 
 
 class Firm(Agent):
-    GOODS = ["xd", "xm", "yd", "ym"]
+    GOODS = ['xd', 'xm', 'yd', 'ym']
 
     def __init__(self, model,
-                 z, beta_L, beta_K,
-                 np_price,
-                 alpha_m, alpha_I, eta_s,
-                 eta_w, eta_r,
-                 c_d, c_m,
-                 eta_d=0.0,
-                 fixed_cost=0.0):
+                 np_price=0.01,
+                 eta_q=0.1,
+                 eta_p=0.05,
+                 alpha_m=0.01,
+                 alpha_I=0.01,
+                 c_d=1.0,
+                 c_m=1.0,
+                 a_mc=5.0,
+                 b_mc=-1.5,
+                 c_mc=1.0,
+                 fixed_cost=0.0,
+                 **kwargs):
         super().__init__(model)
 
-        # Production function parameters
-        self.z = z
-        self.beta_L = beta_L
-        self.beta_K = beta_K
+        self.np_price = float(np_price)
+        self.eta_q = float(eta_q)
+        self.eta_p = float(eta_p)
+        self.alpha_m = float(alpha_m)
+        self.alpha_I = float(alpha_I)
+        self.fixed_cost = float(fixed_cost)
+        self.c = {'xd': float(c_d), 'xm': float(c_m), 'yd': float(c_d), 'ym': float(c_m)}
+        self.a_mc = float(a_mc)
+        self.b_mc = float(b_mc)
+        self.c_mc = float(c_mc)
 
-        # Net prices (what firm receives)
         self.p = {g: 1.0 for g in self.GOODS}
-
-        # Gross prices (what households pay, includes tariffs)
         self.p_gross = {g: 1.0 for g in self.GOODS}
-
-        # Unit costs
-        self.c = {
-            "xd": c_d,
-            "xm": c_m,
-            "yd": 1.0,
-            "ym": 1.0,
-        }
-
-        # Production shares (sum to 1)
-        self.s = {g: 1.0 / len(self.GOODS) for g in self.GOODS}
-
-        # Actual production, demand, inventory
-        self.y = {g: 0.0 for g in self.GOODS}
-        self.q = {g: 0.0 for g in self.GOODS}
-        self.I = {g: 0.0 for g in self.GOODS}
-        # Actual sales (fulfilled demand) in the current period
+        self.q = {g: 1.0 for g in self.GOODS}
+        self.demand = {g: 0.0 for g in self.GOODS}
         self.sales = {g: 0.0 for g in self.GOODS}
 
-        # Demand buffer
+        self.last_demand = {g: 0.0 for g in self.GOODS}
+        self.last_sales = {g: 0.0 for g in self.GOODS}
         self._demand_buffer = []
-
-        # Parameters
-        self.np_price = np_price      # price adjustment speed
-        self.alpha_m = alpha_m        # weight on margin in share update
-        self.alpha_I = alpha_I        # weight on inventory drift
-        self.eta_s = eta_s            # share adjustment speed
-        # eta_w and eta_r kept in signature for compatibility (unused)
-        self.eta_w = eta_w
-        self.eta_r = eta_r
-        self.eta_d = eta_d            # demand-supply price response
-        self.fixed_cost = float(fixed_cost)
-
-    # --- production capacity ---
-
-    def production_capacity(self, L, K):
-        return self.z * (L ** self.beta_L) * (K ** self.beta_K)
-
-    # --- price level for expectations ---
-
-    def get_price_level(self):
-        # Simple average of gross prices as a "price level"
-        return np.mean(list(self.p_gross.values()))
-
-    # --- Armington aggregate prices (gross, for households) ---
-
-    def get_aggregate_gross_prices(self):
-        # Simple average; you can plug in CES if you like
-        Px = 0.5 * (self.p_gross["xd"] + self.p_gross["xm"])
-        Py = 0.5 * (self.p_gross["yd"] + self.p_gross["ym"])
-        return Px, Py
-
-    # --- demand registration ---
 
     def register_demand(self, household, xd, xm, yd, ym):
-        self._demand_buffer.append({
-            "xd": xd, "xm": xm, "yd": yd, "ym": ym
-        })
+        self._demand_buffer.append({'xd': xd, 'xm': xm, 'yd': yd, 'ym': ym})
 
     def clear_demand(self):
-        self.q = {g: 0.0 for g in self.GOODS}
+        self.demand = {g: 0.0 for g in self.GOODS}
         for bundle in self._demand_buffer:
             for g in self.GOODS:
-                self.q[g] += bundle[g]
+                self.demand[g] += float(bundle.get(g, 0.0))
         self._demand_buffer = []
 
-    # --- compute sales and update inventories based on available supply ---
-    def settle_sales_and_update_inventories(self):
-        # Keep a copy of previous inventory
-        I_prev = {g: float(self.I.get(g, 0.0)) for g in self.GOODS}
-        sold = {}
+    def settle_sales(self):
         for g in self.GOODS:
-            available = float(self.y.get(g, 0.0)) + max(0.0, I_prev.get(g, 0.0))
-            demand = float(self.q.get(g, 0.0))
-            sold_g = min(demand, available)
-            sold[g] = sold_g
+            self.sales[g] = float(min(self.q[g], self.demand[g]))
 
-        # update sales record
-        self.sales = {g: float(sold[g]) for g in self.GOODS}
+    def MC(self, q, good):
+        q = max(float(q), 0.0)
+        a, b, c = self.a_mc, self.b_mc, self.c_mc
+        val = c * (np.exp(-((1.0 / a) * q + b)) + ((1.0 / a) * q + b) ** 4)
+        gov = getattr(self.model, 'gov', None)
+        if good in ('xm', 'ym') and gov is not None and gov.is_active(self.model.time):
+            return float((1 + gov.tau) * val)
+        return float(val)
 
-        # update inventories (never go below zero)
-        for g in self.GOODS:
-            self.I[g] = I_prev.get(g, 0.0) + float(self.y.get(g, 0.0)) - float(self.sales.get(g, 0.0))
+    def TC(self, q, good):
+        q_val = max(float(q), 0.0)
+        if q_val <= 0:
+            return 0.0
+        xs = np.linspace(0.0, q_val, num=100)
+        ys = np.array([self.MC(x, good) for x in xs], dtype=float)
+        widths = xs[1:] - xs[:-1]
+        trapezoids = 0.5 * (ys[:-1] + ys[1:]) * widths
+        return float(np.sum(trapezoids))
 
-    # --- spending at gross prices ---
-
-    def compute_gross_spending(self, xd, xm, yd, ym):
-        return (xd * self.p_gross["xd"] +
-                xm * self.p_gross["xm"] +
-                yd * self.p_gross["yd"] +
-                ym * self.p_gross["ym"])
-
-    # --- inventory update ---
-
-    def update_inventories(self):
-        for g in self.GOODS:
-            self.I[g] += self.y[g] - self.q[g]
-
-    # --- update gross prices from net prices and tariff ---
+    def profit_per_good(self, g, q):
+        sold = float(min(q, self.last_demand.get(g, 0.0)))
+        return float(self.p[g] * sold - self.TC(q, g))
 
     def update_gross_prices_from_tariff(self):
-        tau = self.model.gov.tau if self.model.gov is not None else 0.0
-        # Domestic goods: no tariff
-        self.p_gross["xd"] = self.p["xd"]
-        self.p_gross["yd"] = self.p["yd"]
-        # Imported goods: ad valorem tariff
-        self.p_gross["xm"] = (1 + tau) * self.p["xm"]
-        self.p_gross["ym"] = (1 + tau) * self.p["ym"]
+        tau = getattr(self.model, 'gov', None).tau if getattr(self.model, 'gov', None) is not None else 0.0
+        self.p_gross['xd'] = self.p['xd']
+        self.p_gross['yd'] = self.p['yd']
+        self.p_gross['xm'] = (1 + tau) * self.p['xm']
+        self.p_gross['ym'] = (1 + tau) * self.p['ym']
 
-    # --- price update (zero-profit target, net prices) ---
-
-    def update_goods_prices(self):
-        for g in self.GOODS:
-            margin = self.p[g] - self.c[g]
-            # move net prices partly toward zero profit margins
-            self.p[g] -= self.np_price * margin
-
-            # adjust prices in response to unmet demand: if demand > sales,
-            # raise price slightly; if sales > demand, lower price slightly.
-            qg = float(self.q.get(g, 0.0))
-            sold = float(self.sales.get(g, 0.0))
-            denom = (qg + sold) + P_MIN
-            diff_norm = (qg - sold) / denom
-            # multiplicative adjustment, but cap changes per step to avoid large swings
-            factor = 1.0 + float(self.eta_d) * diff_norm
-            factor = np.clip(factor, 1.0 - 0.1, 1.0 + 0.1)
-            self.p[g] *= float(factor)
-
-            # clamp
-            self.p[g] = max(P_MIN, float(self.p[g]))
-
-    # --- production share update (replicator dynamics) ---
-
-    def update_production_shares(self):
-        z = {}
-        for g in self.GOODS:
-            margin = self.p[g] - self.c[g]
-            delta_I = self.y[g] - self.q[g]
-            # Positive margins should increase a good's attractiveness;
-            # inventory surpluses should reduce it. Normalize to prevent
-            # excessively large z-values from destabilizing shares.
-            norm_margin = margin / max(1.0, abs(self.c.get(g, 1.0)), abs(self.p.get(g, 1.0)))
-            norm_delta_I = delta_I / (1.0 + abs(self.y.get(g, 0.0)))
-            z_val = self.alpha_m * norm_margin - self.alpha_I * norm_delta_I
-            z[g] = float(np.clip(z_val, -10.0, 10.0))
-
-        z_bar = sum(self.s[g] * z[g] for g in self.GOODS)
-
-        for g in self.GOODS:
-            self.s[g] += self.eta_s * (z[g] - z_bar) * self.s[g]
-
-        # Prevent degenerate total (zero or non-finite) by clipping then renormalizing
-        for g in self.GOODS:
-            if not np.isfinite(self.s[g]):
-                self.s[g] = S_MIN
-            # ensure non-negative and at least S_MIN
-            if self.s[g] < S_MIN:
-                self.s[g] = S_MIN
-
-        total = sum(self.s.values())
-        if total <= 0 or not np.isfinite(total):
-            # fallback to uniform shares
-            uniform = 1.0 / len(self.GOODS)
+    def update_decisions(self, period):
+        if period % 2 == 1:
             for g in self.GOODS:
-                self.s[g] = uniform
+                qg = float(self.q.get(g, 0.0))
+                pi_prime = float(self.p[g] - self.MC(qg, g))
+                profit = self.profit_per_good(g, qg)
+                direction = np.sign(profit) if profit != 0 else 1.0
+                self.q[g] = float(max(0.0, qg - self.eta_q * pi_prime * direction))
         else:
             for g in self.GOODS:
-                self.s[g] /= total
-
-    # --- convert shares into production levels ---
-
-    def update_production_levels(self):
-        L_total = sum(h.L for h in self.model.households)
-        K_total = sum(h.K for h in self.model.households)
-        Q = self.production_capacity(L_total, K_total)
-
-        for g in self.GOODS:
-            self.y[g] = self.s[g] * Q
-
-    # --- profit ---
-
-    def compute_profit(self):
-        # Firm receives net prices only on actual sales
-        revenue = sum(float(self.p[g]) * float(self.sales.get(g, 0.0)) for g in self.GOODS)
-        return revenue - self.fixed_cost
-
-    # --- Mesa step ---
-
-    def step(self):
-        # 1. Settle sales and update inventories based on available supply
-        self.settle_sales_and_update_inventories()
-
-        # 2. Update net prices toward zero margins and according to unmet demand
-        self.update_goods_prices()
-
-        # 3. Update gross prices from tariff
+                qg = float(self.q.get(g, 0.0))
+                dg = float(self.last_demand.get(g, 0.0))
+                if dg <= 0.0:
+                    continue
+                I_g = dg / max(qg, P_MIN) - 1.0
+                factor = 1.0 + self.eta_p * np.tanh(I_g)
+                self.p[g] = float(max(P_MIN, self.p[g] * factor))
         self.update_gross_prices_from_tariff()
 
-        # 4. Update production shares
-        self.update_production_shares()
-
-        # 5. Convert shares into actual production for the next period
-        self.update_production_levels()
-
+    def finalize_period(self):
+        self.last_demand = self.demand.copy()
+        self.last_sales = self.sales.copy()
 
 
 class Government(Agent):
-    def __init__(self, model, tau, start, end):
+    def __init__(self, model, tau=0.25, start=None, end=None, efficiency=1.0, **kwargs):
         super().__init__(model)
-        self.tau = tau
+        self.tau = float(tau)
         self.start = start
         self.end = end
+        self.efficiency = float(efficiency)
         self.revenue_buffer = 0.0
-        self.transfers = {}  # household_id -> transfer for current period
+        self.transfers = {}
 
-    def collect_tariff(self):
-        t = getattr(self.model, "time", 0)
-        if self.start is None or (t < self.start) or (self.end is not None and t > self.end):
+    def is_active(self, period=None):
+        if period is None:
+            period = getattr(self.model, 'time', 1)
+        if self.start is None:
+            return False
+        if period < self.start:
+            return False
+        if self.end is not None and period > self.end:
+            return False
+        return True
+
+    def apply_tariff(self, firm, period):
+        firm.update_gross_prices_from_tariff()
+
+    def collect_tariff(self, firm, period):
+        if not self.is_active(period):
             self.revenue_buffer = 0.0
             return
-
-        firm = self.model.firm
-        # collect tariff only on actual import sales (net price * sold quantity)
-        rev_xm = float(firm.p.get("xm", 0.0)) * float(firm.sales.get("xm", 0.0))
-        rev_ym = float(firm.p.get("ym", 0.0)) * float(firm.sales.get("ym", 0.0))
+        rev_xm = float(firm.p.get('xm', 0.0)) * float(firm.sales.get('xm', 0.0))
+        rev_ym = float(firm.p.get('ym', 0.0)) * float(firm.sales.get('ym', 0.0))
         self.revenue_buffer = float(self.tau) * (rev_xm + rev_ym)
 
-    def distribute_transfers(self):
-        households = self.model.households
+    def distribute_transfers(self, households):
         if not households:
+            self.transfers = {}
             return
-        per_household = self.revenue_buffer / len(households)
-        self.transfers = {h.unique_id: per_household for h in households}
+        amount = float(self.revenue_buffer * self.efficiency) / len(households)
+        self.transfers = {h.unique_id: amount for h in households}
         self.revenue_buffer = 0.0
 
     def transfer_for(self, household):
-        return self.transfers.get(household.unique_id, 0.0)
-
-    def step(self):
-        # 1. Collect tariff based on last period's firm sales
-        self.collect_tariff()
-        # 2. Distribute in this period
-        self.distribute_transfers()
+        return float(self.transfers.get(household.unique_id, 0.0))

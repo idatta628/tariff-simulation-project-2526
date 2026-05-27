@@ -1,0 +1,24 @@
+{
+  "seed": 42,
+  "scenario": "homogeneous",
+  "num_households": 100,
+  "num_steps": 200,
+  "firm_params": {
+    "np_price": 0.01,
+    "alpha_m": 0.01,
+    "alpha_I": 0.01,
+    "c_d": 2.0,
+    "c_m": 2.0,
+    "a_mc": 5.0,
+    "b_mc": -1.5,
+    "c_mc": 1.0,
+    "eta_q": 0.1,
+    "eta_p": 0.05
+  },
+  "gov_params": {
+    "tau": 0.1,
+    "start": 100,
+    "end": null,
+    "efficiency": 0.9
+  }
+}
